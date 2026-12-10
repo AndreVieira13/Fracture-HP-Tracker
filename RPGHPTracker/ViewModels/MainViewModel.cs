@@ -9,6 +9,11 @@ using RPGHPTracker.Models;
 
 namespace RPGHPTracker.ViewModels;
 
+public sealed record NamedOption<T>(T Value, string Label)
+{
+    public override string ToString() => Label;
+}
+
 public sealed record EnemySnapshot(
     string Name,
     int MaxHp,
@@ -16,7 +21,8 @@ public sealed record EnemySnapshot(
     double PhysicalReduction,
     double ElementalReduction,
     double MagicReduction,
-    Dictionary<DamageType, DamageAffinity> Affinities)
+    Dictionary<DamageType, DamageAffinity> Affinities,
+    List<EnemyEffect> ActiveEffects)
 {
     public static EnemySnapshot From(Enemy enemy) => new(
         enemy.Name,
@@ -25,7 +31,8 @@ public sealed record EnemySnapshot(
         enemy.PhysicalReduction,
         enemy.ElementalReduction,
         enemy.MagicReduction,
-        new Dictionary<DamageType, DamageAffinity>(enemy.Affinities));
+        new Dictionary<DamageType, DamageAffinity>(enemy.Affinities),
+        enemy.ActiveEffects.Select(e => e.Clone()).ToList());
 
     public void RestoreTo(Enemy enemy)
     {
@@ -36,6 +43,7 @@ public sealed record EnemySnapshot(
         enemy.ElementalReduction = ElementalReduction;
         enemy.MagicReduction = MagicReduction;
         enemy.ReplaceAffinities(Affinities);
+        enemy.ReplaceEffects(ActiveEffects);
     }
 }
 
@@ -48,12 +56,43 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _damageAmountText = "10";
     private DamageTypeInfo _selectedDamageType = DamageCatalog.GetInfo(DamageType.Slashing);
     private DamageCalculationResult? _livePreview;
+    private int _roundNumber = 1;
+
+    // Buff / Debuff Quick-Add Form
+    private bool _newEffectIsDebuff = true;
+    private string _newEffectName = string.Empty;
+    private string _newEffectPrText = "0";
+    private string _newEffectErText = "0";
+    private string _newEffectMrText = "0";
+    private AffinityEffectKind _newEffectAffinityKind = AffinityEffectKind.None;
+    private DamageType _newEffectDamageType = DamageType.Fire;
+    private string _newEffectTypeDrText = "0";
+    private string _newEffectRoundsText = "2";
+    private bool _newEffectIsPermanent;
+    private string _newEffectNotes = string.Empty;
 
     public MainViewModel()
     {
         PhysicalDamageTypes = DamageCatalog.GetByCategory(DamageCategory.Physical);
         ElementalDamageTypes = DamageCatalog.GetByCategory(DamageCategory.Elemental);
         MagicalDamageTypes = DamageCatalog.GetByCategory(DamageCategory.Magical);
+        AllDamageTypes = DamageCatalog.All;
+
+        EffectTypeOptions =
+        [
+            new(true, "Debuff"),
+            new(false, "Buff")
+        ];
+
+        AffinityEffectOptions =
+        [
+            new(AffinityEffectKind.None, "No Affinity Change"),
+            new(AffinityEffectKind.InflictWeakness, "Inflict Weakness (×2)"),
+            new(AffinityEffectKind.GrantResistance, "Grant Resistance (×0.5)"),
+            new(AffinityEffectKind.GrantImmunity, "Grant Immunity (×0)"),
+            new(AffinityEffectKind.RemoveImmunity, "Remove Immunity"),
+            new(AffinityEffectKind.ForceNormal, "Force Normal (×1)")
+        ];
 
         ApplyDamageCommand = new RelayCommand(ApplyDamage, CanApplyDamage);
         HealEnemyCommand = new RelayCommand(HealEnemy, CanHealEnemy);
@@ -67,6 +106,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 SelectedDamageType = info;
             }
         });
+        AddEffectCommand = new RelayCommand(AddEffectToSelected, () => SelectedEnemy is not null);
+        RemoveEffectCommand = new RelayCommand(RemoveEffectFromSelected);
+        ClearEffectsCommand = new RelayCommand(ClearSelectedEffects, () => SelectedEnemy is { HasActiveEffects: true });
+        NextRoundCommand = new RelayCommand(AdvanceRound, () => Enemies.Count > 0);
         ClearLogCommand = new RelayCommand(() => CombatLog.Clear(), () => CombatLog.Count > 0);
         UndoCommand = new RelayCommand(UndoLastAction, () => _undoStack.Count > 0);
 
@@ -80,6 +123,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public IReadOnlyList<DamageTypeInfo> PhysicalDamageTypes { get; }
     public IReadOnlyList<DamageTypeInfo> ElementalDamageTypes { get; }
     public IReadOnlyList<DamageTypeInfo> MagicalDamageTypes { get; }
+    public IReadOnlyList<DamageTypeInfo> AllDamageTypes { get; }
+    public IReadOnlyList<NamedOption<bool>> EffectTypeOptions { get; }
+    public IReadOnlyList<NamedOption<AffinityEffectKind>> AffinityEffectOptions { get; }
 
     public RelayCommand ApplyDamageCommand { get; }
     public RelayCommand HealEnemyCommand { get; }
@@ -87,8 +133,18 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public RelayCommand RemoveEnemyCommand { get; }
     public RelayCommand DuplicateEnemyCommand { get; }
     public RelayCommand SelectDamageTypeCommand { get; }
+    public RelayCommand AddEffectCommand { get; }
+    public RelayCommand RemoveEffectCommand { get; }
+    public RelayCommand ClearEffectsCommand { get; }
+    public RelayCommand NextRoundCommand { get; }
     public RelayCommand ClearLogCommand { get; }
     public RelayCommand UndoCommand { get; }
+
+    public int RoundNumber
+    {
+        get => _roundNumber;
+        set => SetField(ref _roundNumber, Math.Max(1, value));
+    }
 
     public bool CanUndo => _undoStack.Count > 0;
 
@@ -118,6 +174,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasSelectedEnemy));
             UpdateLivePreview();
+            AddEffectCommand.RaiseCanExecuteChanged();
+            ClearEffectsCommand.RaiseCanExecuteChanged();
         }
     }
 
@@ -171,14 +229,100 @@ public sealed class MainViewModel : INotifyPropertyChanged
             ? "Select an enemy and enter a damage amount to preview."
             : LivePreview.Breakdown;
 
+    // --- Buff / Debuff Form Properties ---
+    public bool NewEffectIsDebuff
+    {
+        get => _newEffectIsDebuff;
+        set => SetField(ref _newEffectIsDebuff, value);
+    }
+
+    public string NewEffectName
+    {
+        get => _newEffectName;
+        set => SetField(ref _newEffectName, value);
+    }
+
+    public string NewEffectPrText
+    {
+        get => _newEffectPrText;
+        set => SetField(ref _newEffectPrText, value);
+    }
+
+    public string NewEffectErText
+    {
+        get => _newEffectErText;
+        set => SetField(ref _newEffectErText, value);
+    }
+
+    public string NewEffectMrText
+    {
+        get => _newEffectMrText;
+        set => SetField(ref _newEffectMrText, value);
+    }
+
+    public AffinityEffectKind NewEffectAffinityKind
+    {
+        get => _newEffectAffinityKind;
+        set
+        {
+            if (SetField(ref _newEffectAffinityKind, value))
+            {
+                OnPropertyChanged(nameof(ShowNewEffectDamageType));
+                if (value is AffinityEffectKind.InflictWeakness or AffinityEffectKind.RemoveImmunity or AffinityEffectKind.ForceNormal)
+                {
+                    NewEffectIsDebuff = true;
+                }
+                else if (value is AffinityEffectKind.GrantImmunity or AffinityEffectKind.GrantResistance)
+                {
+                    NewEffectIsDebuff = false;
+                }
+            }
+        }
+    }
+
+    public bool ShowNewEffectDamageType => NewEffectAffinityKind != AffinityEffectKind.None;
+
+    public DamageType NewEffectDamageType
+    {
+        get => _newEffectDamageType;
+        set => SetField(ref _newEffectDamageType, value);
+    }
+
+    public string NewEffectTypeDrText
+    {
+        get => _newEffectTypeDrText;
+        set => SetField(ref _newEffectTypeDrText, value);
+    }
+
+    public string NewEffectRoundsText
+    {
+        get => _newEffectRoundsText;
+        set => SetField(ref _newEffectRoundsText, value);
+    }
+
+    public bool NewEffectIsPermanent
+    {
+        get => _newEffectIsPermanent;
+        set => SetField(ref _newEffectIsPermanent, value);
+    }
+
+    public string NewEffectNotes
+    {
+        get => _newEffectNotes;
+        set => SetField(ref _newEffectNotes, value);
+    }
+
+    // --- Enemy Roster Actions ---
     public void AddEnemy(Enemy enemy)
     {
         var previousSelection = SelectedEnemy;
         Enemies.Add(enemy);
         SelectedEnemy = enemy;
+        NextRoundCommand.RaiseCanExecuteChanged();
         PushUndo($"Add {enemy.Name}", () =>
         {
             Enemies.Remove(enemy);
+            NextRoundCommand.RaiseCanExecuteChanged();
             SelectedEnemy = previousSelection is not null && Enemies.Contains(previousSelection)
                 ? previousSelection
                 : Enemies.LastOrDefault();
@@ -198,13 +342,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
 
         UpdateLivePreview();
-        AddLog(enemy.Name, "Updated", $"Stats updated ({enemy.CurrentHp}/{enemy.MaxHp} HP | PR {enemy.PhysicalReduction:0.#}% / ER {enemy.ElementalReduction:0.#}% / MR {enemy.MagicReduction:0.#}%)", "#A855F7");
+        AddLog(enemy.Name, "Updated", $"Stats updated ({enemy.CurrentHp}/{enemy.MaxHp} HP | PR {enemy.EffectivePhysicalReduction:0.#}% / ER {enemy.EffectiveElementalReduction:0.#}% / MR {enemy.EffectiveMagicReduction:0.#}%)", "#A855F7");
     }
 
     public void LoadEncounter(IEnumerable<Enemy> loadedEnemies, string fileName)
     {
         var previousEnemies = Enemies.ToList();
         var previousSelection = SelectedEnemy;
+        var previousRound = RoundNumber;
 
         Enemies.Clear();
         foreach (var enemy in loadedEnemies)
@@ -212,7 +357,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
             Enemies.Add(enemy);
         }
 
+        RoundNumber = 1;
         SelectedEnemy = Enemies.Count > 0 ? Enemies[0] : null;
+        NextRoundCommand.RaiseCanExecuteChanged();
+
         PushUndo($"Import {fileName}", () =>
         {
             Enemies.Clear();
@@ -220,6 +368,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             {
                 Enemies.Add(e);
             }
+            RoundNumber = previousRound;
+            NextRoundCommand.RaiseCanExecuteChanged();
             SelectedEnemy = previousSelection is not null && Enemies.Contains(previousSelection)
                 ? previousSelection
                 : Enemies.FirstOrDefault();
@@ -232,11 +382,201 @@ public sealed class MainViewModel : INotifyPropertyChanged
         AddLog("Encounter", "Exported", $"Saved {Enemies.Count} enemy(s) to {fileName}.", "#22C55E");
     }
 
+    // --- Buff / Debuff & Round Management ---
+    private void AddEffectToSelected()
+    {
+        if (SelectedEnemy is null) return;
+        var target = SelectedEnemy;
+        var beforeSnap = EnemySnapshot.From(target);
+
+        var prDelta = ParseSignedDouble(NewEffectPrText, -100, 100);
+        var erDelta = ParseSignedDouble(NewEffectErText, -100, 100);
+        var mrDelta = ParseSignedDouble(NewEffectMrText, -100, 100);
+        var typeDrDelta = ParseSignedDouble(NewEffectTypeDrText, -500, 100);
+        var rounds = int.TryParse(NewEffectRoundsText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var r) && r > 0 ? r : 2;
+        var hasDamageTypeTarget = NewEffectAffinityKind != AffinityEffectKind.None || typeDrDelta != 0;
+
+        var effect = new EnemyEffect
+        {
+            IsDebuff = NewEffectIsDebuff,
+            RoundsRemaining = rounds,
+            IsPermanent = NewEffectIsPermanent,
+            SkipNextTick = !NewEffectIsPermanent, // Both buffs and debuffs skip ticking on their 1st active turn
+            PhysicalReductionDelta = prDelta,
+            ElementalReductionDelta = erDelta,
+            MagicReductionDelta = mrDelta,
+            TargetDamageType = hasDamageTypeTarget ? NewEffectDamageType : null,
+            AffinityEffect = NewEffectAffinityKind,
+            SpecificDamageReductionDelta = typeDrDelta,
+            Notes = NewEffectNotes.Trim()
+        };
+
+        effect.Name = !string.IsNullOrWhiteSpace(NewEffectName)
+            ? NewEffectName.Trim()
+            : BuildAutoEffectName(effect);
+
+        target.ActiveEffects.Add(effect);
+
+        PushUndo($"Add {effect.KindLabel} '{effect.Name}' on {target.Name}", () =>
+        {
+            beforeSnap.RestoreTo(target);
+            SelectedEnemy = target;
+        });
+
+        AddLog(target.Name, effect.IsDebuff ? "Debuff" : "Buff", $"{effect.Name}: {effect.Summary} ({effect.DurationDisplay})", effect.AccentHex);
+
+        // Reset quick-add fields cleanly
+        NewEffectName = string.Empty;
+        NewEffectPrText = "0";
+        NewEffectErText = "0";
+        NewEffectMrText = "0";
+        NewEffectTypeDrText = "0";
+        NewEffectAffinityKind = AffinityEffectKind.None;
+        NewEffectNotes = string.Empty;
+
+        UpdateLivePreview();
+        ClearEffectsCommand.RaiseCanExecuteChanged();
+    }
+
+    private void RemoveEffectFromSelected(object? param)
+    {
+        if (SelectedEnemy is null || param is not EnemyEffect effect) return;
+        var target = SelectedEnemy;
+        if (!target.ActiveEffects.Contains(effect)) return;
+
+        var beforeSnap = EnemySnapshot.From(target);
+        target.ActiveEffects.Remove(effect);
+
+        PushUndo($"Remove '{effect.Name}' from {target.Name}", () =>
+        {
+            beforeSnap.RestoreTo(target);
+            SelectedEnemy = target;
+        });
+
+        AddLog(target.Name, "Cleared", $"Ended '{effect.Name}'.", "#94A3B8");
+        UpdateLivePreview();
+        ClearEffectsCommand.RaiseCanExecuteChanged();
+    }
+
+    private void ClearSelectedEffects()
+    {
+        if (SelectedEnemy is not { HasActiveEffects: true } target) return;
+        var beforeSnap = EnemySnapshot.From(target);
+        var count = target.ActiveEffects.Count;
+        target.ActiveEffects.Clear();
+
+        PushUndo($"Clear effects on {target.Name}", () =>
+        {
+            beforeSnap.RestoreTo(target);
+            SelectedEnemy = target;
+        });
+
+        AddLog(target.Name, "Cleared", $"Cleared {count} active buff(s)/debuff(s).", "#94A3B8");
+        UpdateLivePreview();
+        ClearEffectsCommand.RaiseCanExecuteChanged();
+    }
+
+    private void AdvanceRound()
+    {
+        if (Enemies.Count == 0) return;
+
+        var prevRound = RoundNumber;
+        var snapshots = Enemies.Select(e => (Enemy: e, Snapshot: EnemySnapshot.From(e))).ToList();
+        var expiredNotes = new List<string>();
+
+        RoundNumber++;
+
+        foreach (var enemy in Enemies)
+        {
+            var expired = new List<EnemyEffect>();
+            foreach (var ef in enemy.ActiveEffects)
+            {
+                if (ef.IsPermanent) continue;
+                if (ef.SkipNextTick)
+                {
+                    ef.SkipNextTick = false;
+                }
+                else
+                {
+                    ef.RoundsRemaining--;
+                    if (ef.RoundsRemaining <= 0)
+                    {
+                        expired.Add(ef);
+                    }
+                }
+            }
+
+            foreach (var exp in expired)
+            {
+                enemy.ActiveEffects.Remove(exp);
+                expiredNotes.Add($"{enemy.Name}: '{exp.Name}' expired");
+            }
+        }
+
+        PushUndo($"Advance to Round {RoundNumber}", () =>
+        {
+            RoundNumber = prevRound;
+            foreach (var (enemy, snap) in snapshots)
+            {
+                snap.RestoreTo(enemy);
+            }
+        });
+
+        var details = expiredNotes.Count > 0
+            ? string.Join(" · ", expiredNotes)
+            : "Ticked all temporary buffs & debuffs.";
+        AddLog("Encounter", $"Round {RoundNumber}", details, "#6366F1");
+        UpdateLivePreview();
+        ClearEffectsCommand.RaiseCanExecuteChanged();
+    }
+
+    private static string BuildAutoEffectName(EnemyEffect ef)
+    {
+        if (ef.TargetDamageType.HasValue)
+        {
+            var tName = DamageCatalog.GetInfo(ef.TargetDamageType.Value).Name;
+            if (ef.AffinityEffect != AffinityEffectKind.None)
+            {
+                return ef.AffinityEffect switch
+                {
+                    AffinityEffectKind.GrantImmunity => $"{tName} Immunity",
+                    AffinityEffectKind.GrantResistance => $"{tName} Resistance",
+                    AffinityEffectKind.InflictWeakness => $"{tName} Weakness",
+                    AffinityEffectKind.RemoveImmunity => $"Strip {tName} Immunity",
+                    AffinityEffectKind.ForceNormal => $"Neutralize {tName}",
+                    _ => $"{tName} Effect"
+                };
+            }
+            if (ef.SpecificDamageReductionDelta != 0)
+            {
+                return ef.SpecificDamageReductionDelta > 0
+                    ? $"{tName} -{ef.SpecificDamageReductionDelta:0.#}% Dmg"
+                    : $"{tName} +{Math.Abs(ef.SpecificDamageReductionDelta):0.#}% Dmg";
+            }
+        }
+
+        var armorParts = new List<string>();
+        if (ef.PhysicalReductionDelta != 0) armorParts.Add($"{(ef.PhysicalReductionDelta > 0 ? "+" : "")}{ef.PhysicalReductionDelta:0.#}% PR");
+        if (ef.ElementalReductionDelta != 0) armorParts.Add($"{(ef.ElementalReductionDelta > 0 ? "+" : "")}{ef.ElementalReductionDelta:0.#}% ER");
+        if (ef.MagicReductionDelta != 0) armorParts.Add($"{(ef.MagicReductionDelta > 0 ? "+" : "")}{ef.MagicReductionDelta:0.#}% MR");
+        if (armorParts.Count > 0) return string.Join(" / ", armorParts);
+
+        return ef.IsDebuff ? "Status Debuff" : "Status Buff";
+    }
+
+    private static double ParseSignedDouble(string text, double min = -100, double max = 100)
+    {
+        var clean = (text ?? string.Empty).Trim().TrimEnd('%');
+        return double.TryParse(clean, NumberStyles.Float, CultureInfo.InvariantCulture, out var val)
+            ? Math.Clamp(val, min, max)
+            : 0;
+    }
+
+    // --- Damage, Heal, Reset, Duplicate, Remove ---
     private bool TryGetPositiveAmount(out int amount) =>
         int.TryParse(DamageAmountText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out amount) && amount > 0;
 
     private bool CanApplyDamage() => SelectedEnemy is not null && TryGetPositiveAmount(out _);
-
     private bool CanHealEnemy() => SelectedEnemy is not null && TryGetPositiveAmount(out _);
 
     private void ApplyDamage()
@@ -321,10 +661,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
         var previousSelection = SelectedEnemy;
         Enemies.RemoveAt(index);
+        NextRoundCommand.RaiseCanExecuteChanged();
         PushUndo($"Remove {target.Name}", () =>
         {
             var insertAt = Math.Clamp(index, 0, Enemies.Count);
             Enemies.Insert(insertAt, target);
+            NextRoundCommand.RaiseCanExecuteChanged();
             SelectedEnemy = previousSelection ?? target;
         });
         AddLog(target.Name, "Removed", "Removed from encounter.", "#94A3B8");
@@ -355,9 +697,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
         var copy = source.Clone(candidate);
         Enemies.Add(copy);
         SelectedEnemy = copy;
+        NextRoundCommand.RaiseCanExecuteChanged();
         PushUndo($"Duplicate {source.Name}", () =>
         {
             Enemies.Remove(copy);
+            NextRoundCommand.RaiseCanExecuteChanged();
             SelectedEnemy = previousSelection is not null && Enemies.Contains(previousSelection)
                 ? previousSelection
                 : Enemies.LastOrDefault();
@@ -379,6 +723,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         entry.Revert();
         NotifyUndoChanged();
         UpdateLivePreview();
+        ClearEffectsCommand.RaiseCanExecuteChanged();
         AddLog("Undo", "Reverted", entry.Description, "#F59E0B");
     }
 
@@ -404,6 +749,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private void OnSelectedEnemyPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         UpdateLivePreview();
+        ClearEffectsCommand.RaiseCanExecuteChanged();
     }
 
     private void UpdateLivePreview()
@@ -420,6 +766,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         ApplyDamageCommand.RaiseCanExecuteChanged();
         HealEnemyCommand.RaiseCanExecuteChanged();
         ResetEnemyHpCommand.RaiseCanExecuteChanged();
+        AddEffectCommand.RaiseCanExecuteChanged();
+        ClearEffectsCommand.RaiseCanExecuteChanged();
     }
 
     private void AddLog(string enemyName, string actionLabel, string details, string accentHex)

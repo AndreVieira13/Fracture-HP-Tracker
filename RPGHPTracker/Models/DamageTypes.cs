@@ -63,6 +63,8 @@ public sealed record DamageTypeInfo(
         DamageCategory.Magical => "Magical",
         _ => Category.ToString()
     };
+
+    public override string ToString() => Name;
 }
 
 public static class DamageCatalog

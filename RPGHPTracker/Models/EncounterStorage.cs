@@ -22,6 +22,23 @@ public sealed class EnemyExportDto
     public double ElementalReduction { get; set; }
     public double MagicReduction { get; set; }
     public Dictionary<string, string> Affinities { get; set; } = new();
+    public List<EnemyEffectDto>? ActiveEffects { get; set; }
+}
+
+public sealed class EnemyEffectDto
+{
+    public string Name { get; set; } = string.Empty;
+    public bool IsDebuff { get; set; } = true;
+    public int RoundsRemaining { get; set; } = 2;
+    public bool IsPermanent { get; set; }
+    public bool SkipNextTick { get; set; }
+    public double PhysicalReductionDelta { get; set; }
+    public double ElementalReductionDelta { get; set; }
+    public double MagicReductionDelta { get; set; }
+    public string? TargetDamageType { get; set; }
+    public string AffinityEffect { get; set; } = nameof(AffinityEffectKind.None);
+    public double SpecificDamageReductionDelta { get; set; }
+    public string Notes { get; set; } = string.Empty;
 }
 
 public static class EncounterStorage
@@ -49,7 +66,24 @@ public static class EncounterStorage
                 Affinities = e.Affinities
                     .Where(kv => kv.Value != DamageAffinity.Normal)
                     .OrderBy(kv => kv.Key)
-                    .ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.ToString())
+                    .ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.ToString()),
+                ActiveEffects = e.ActiveEffects.Count > 0
+                    ? e.ActiveEffects.Select(ef => new EnemyEffectDto
+                    {
+                        Name = ef.Name,
+                        IsDebuff = ef.IsDebuff,
+                        RoundsRemaining = ef.RoundsRemaining,
+                        IsPermanent = ef.IsPermanent,
+                        SkipNextTick = ef.SkipNextTick,
+                        PhysicalReductionDelta = ef.PhysicalReductionDelta,
+                        ElementalReductionDelta = ef.ElementalReductionDelta,
+                        MagicReductionDelta = ef.MagicReductionDelta,
+                        TargetDamageType = ef.TargetDamageType?.ToString(),
+                        AffinityEffect = ef.AffinityEffect.ToString(),
+                        SpecificDamageReductionDelta = ef.SpecificDamageReductionDelta,
+                        Notes = ef.Notes
+                    }).ToList()
+                    : null
             }).ToList()
         };
 
@@ -88,6 +122,30 @@ public static class EncounterStorage
                     }
                 }
                 enemy.ReplaceAffinities(parsed);
+            }
+
+            if (item.ActiveEffects is { Count: > 0 })
+            {
+                var effects = new List<EnemyEffect>();
+                foreach (var ef in item.ActiveEffects)
+                {
+                    effects.Add(new EnemyEffect
+                    {
+                        Name = string.IsNullOrWhiteSpace(ef.Name) ? (ef.IsDebuff ? "Debuff" : "Buff") : ef.Name.Trim(),
+                        IsDebuff = ef.IsDebuff,
+                        RoundsRemaining = Math.Max(0, ef.RoundsRemaining),
+                        IsPermanent = ef.IsPermanent,
+                        SkipNextTick = ef.SkipNextTick,
+                        PhysicalReductionDelta = Math.Clamp(ef.PhysicalReductionDelta, -100, 100),
+                        ElementalReductionDelta = Math.Clamp(ef.ElementalReductionDelta, -100, 100),
+                        MagicReductionDelta = Math.Clamp(ef.MagicReductionDelta, -100, 100),
+                        TargetDamageType = Enum.TryParse<DamageType>(ef.TargetDamageType, true, out var tdt) ? tdt : null,
+                        AffinityEffect = Enum.TryParse<AffinityEffectKind>(ef.AffinityEffect, true, out var aek) ? aek : AffinityEffectKind.None,
+                        SpecificDamageReductionDelta = Math.Clamp(ef.SpecificDamageReductionDelta, -500, 100),
+                        Notes = ef.Notes ?? string.Empty
+                    });
+                }
+                enemy.ReplaceEffects(effects);
             }
 
             result.Add(enemy);

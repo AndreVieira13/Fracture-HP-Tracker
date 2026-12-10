@@ -5,10 +5,10 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="RPG Encounter HP Tracker"
-        Height="780"
-        Width="1180"
-        MinHeight="640"
-        MinWidth="960"
+        Height="860"
+        Width="1280"
+        MinHeight="700"
+        MinWidth="1040"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgBaseBrush}">
     <Window.InputBindings>
@@ -20,7 +20,7 @@
             <Button Command="{Binding DataContext.SelectDamageTypeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                     CommandParameter="{Binding}"
                     Cursor="Hand"
-                    Margin="0,0,6,6">
+                    Margin="0,0,5,5">
                 <Button.ToolTip>
                     <StackPanel>
                         <TextBlock FontWeight="Bold" Margin="0,0,0,3">
@@ -40,13 +40,13 @@
                                 Background="{StaticResource BgInputBrush}"
                                 BorderBrush="{StaticResource BorderSubtleBrush}"
                                 BorderThickness="1.5"
-                                CornerRadius="8"
-                                Padding="11,7">
+                                CornerRadius="7"
+                                Padding="10,5">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Ellipse Width="8" Height="8"
+                                <Ellipse Width="7" Height="7"
                                          Fill="{Binding AccentHex, Converter={StaticResource HexToBrush}}"
-                                         Margin="0,0,7,0"/>
-                                <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"/>
+                                         Margin="0,0,6,0"/>
+                                <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"/>
                             </StackPanel>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -84,7 +84,7 @@
                                 BorderBrush="{StaticResource BorderSubtleBrush}"
                                 BorderThickness="1.5"
                                 CornerRadius="10"
-                                Padding="13">
+                                Padding="12">
                             <ContentPresenter/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -113,47 +113,58 @@
                 Background="{StaticResource BgSurfaceAltBrush}"
                 BorderBrush="{StaticResource BorderSubtleBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="20,14">
+                Padding="20,12">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock Text="RPG Encounter HP Tracker" FontSize="20" FontWeight="Bold"/>
-                    <TextBlock Text="Track enemy HP with automatic PR / ER / MR percentage reduction, resistances (×0.5), weaknesses (×2), and immunities (×0)."
-                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,2,0,0"/>
+                    <TextBlock Text="RPG Encounter HP Tracker" FontSize="19" FontWeight="Bold"/>
+                    <TextBlock Text="Track enemy HP, PR/ER/MR armor, affinities, and active buffs/debuffs that dynamically apply to damage math."
+                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" Margin="0,2,0,0"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="{StaticResource BgInputBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,8,0">
+                        <TextBlock FontSize="12" FontWeight="Bold" Foreground="#A5B4FC" VerticalAlignment="Center">
+                            <Run Text="ROUND "/><Run Text="{Binding RoundNumber, Mode=OneWay}"/>
+                        </TextBlock>
+                    </Border>
+                    <Button Content="▶ Next Round"
+                            Style="{StaticResource HealButtonStyle}"
+                            Padding="13,8"
+                            Margin="0,0,10,0"
+                            Command="{Binding NextRoundCommand}"
+                            ToolTip="Advance encounter round and tick down temporary buffs &amp; debuffs on all enemies (both buffs and debuffs skip their 1st active round)"/>
                     <Button Content="↶ Undo"
                             Style="{StaticResource SubtleButtonStyle}"
-                            Padding="13,9"
-                            Margin="0,0,8,0"
+                            Padding="12,8"
+                            Margin="0,0,6,0"
                             Command="{Binding UndoCommand}"
                             ToolTip="{Binding UndoTooltip}"/>
                     <Button Content="Import JSON"
                             Style="{StaticResource SubtleButtonStyle}"
-                            Padding="13,9"
-                            Margin="0,0,8,0"
+                            Padding="12,8"
+                            Margin="0,0,6,0"
                             Click="OnImportEncounterClick"/>
                     <Button Content="Export JSON"
                             Style="{StaticResource SubtleButtonStyle}"
-                            Padding="13,9"
-                            Margin="0,0,10,0"
+                            Padding="12,8"
+                            Margin="0,0,8,0"
                             Click="OnExportEncounterClick"/>
                     <Button Content="+ Add Enemy"
                             Style="{StaticResource PrimaryButtonStyle}"
-                            Padding="16,9"
+                            Padding="15,8"
                             Click="OnAddEnemyClick"/>
                 </StackPanel>
             </Grid>
         </Border>
 
         <!-- Main Two-Column Content -->
-        <Grid Grid.Row="1" Margin="18">
+        <Grid Grid.Row="1" Margin="16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="385"/>
-                <ColumnDefinition Width="18"/>
+                <ColumnDefinition Width="16"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
@@ -163,14 +174,14 @@
                     BorderBrush="{StaticResource BorderSubtleBrush}"
                     BorderThickness="1"
                     CornerRadius="12"
-                    Padding="14">
+                    Padding="13">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
                         <TextBlock Text="ENEMIES" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                         <TextBlock DockPanel.Dock="Right"
                                    HorizontalAlignment="Right"
@@ -193,7 +204,7 @@
                             <DataTemplate>
                                 <StackPanel>
                                     <!-- Top Row: Name + Defeated tag + Actions -->
-                                    <Grid Margin="0,0,0,8">
+                                    <Grid Margin="0,0,0,7">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
@@ -244,41 +255,71 @@
                                     <ProgressBar Style="{StaticResource HpBarStyle}"
                                                  Value="{Binding HpPercent, Mode=OneWay}"
                                                  Foreground="{Binding HpPercent, Converter={StaticResource HpPercentToBrush}}"
-                                                 Margin="0,0,0,10"/>
+                                                 Margin="0,0,0,8"/>
 
-                                    <!-- Reductions Row -->
-                                    <WrapPanel Margin="0,0,0,6">
+                                    <!-- Effective Reductions Row -->
+                                    <WrapPanel Margin="0,0,0,5">
                                         <Border Background="#0B1220" BorderBrush="#334155" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,5,0">
                                             <TextBlock FontSize="11" Foreground="#F59E0B">
-                                                <Run Text="PR "/><Run Text="{Binding PhysicalReduction, StringFormat={}{0:0.#}%, Mode=OneWay}" FontWeight="Bold"/>
+                                                <Run Text="PR "/><Run Text="{Binding EffectivePhysicalReduction, StringFormat={}{0:0.#}%, Mode=OneWay}" FontWeight="Bold"/>
+                                                <Run Text=" "/><Run Text="{Binding PhysicalDeltaText, Mode=OneWay}" Foreground="#FDE68A"/>
                                             </TextBlock>
                                         </Border>
                                         <Border Background="#0B1220" BorderBrush="#334155" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,5,0">
                                             <TextBlock FontSize="11" Foreground="#38BDF8">
-                                                <Run Text="ER "/><Run Text="{Binding ElementalReduction, StringFormat={}{0:0.#}%, Mode=OneWay}" FontWeight="Bold"/>
+                                                <Run Text="ER "/><Run Text="{Binding EffectiveElementalReduction, StringFormat={}{0:0.#}%, Mode=OneWay}" FontWeight="Bold"/>
+                                                <Run Text=" "/><Run Text="{Binding ElementalDeltaText, Mode=OneWay}" Foreground="#BAE6FD"/>
                                             </TextBlock>
                                         </Border>
                                         <Border Background="#0B1220" BorderBrush="#334155" BorderThickness="1" CornerRadius="4" Padding="6,2">
                                             <TextBlock FontSize="11" Foreground="#C084FC">
-                                                <Run Text="MR "/><Run Text="{Binding MagicReduction, StringFormat={}{0:0.#}%, Mode=OneWay}" FontWeight="Bold"/>
+                                                <Run Text="MR "/><Run Text="{Binding EffectiveMagicReduction, StringFormat={}{0:0.#}%, Mode=OneWay}" FontWeight="Bold"/>
+                                                <Run Text=" "/><Run Text="{Binding MagicDeltaText, Mode=OneWay}" Foreground="#E9D5FF"/>
                                             </TextBlock>
                                         </Border>
                                     </WrapPanel>
 
-                                    <!-- Compact Affinities -->
+                                    <!-- Active Buffs/Debuffs Chips on Card -->
+                                    <ItemsControl ItemsSource="{Binding ActiveEffects}"
+                                                  Visibility="{Binding HasActiveEffects, Converter={StaticResource BoolToVis}}"
+                                                  Margin="0,2,0,4">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{Binding BadgeBgHex, Converter={StaticResource HexToBrush}}"
+                                                        BorderBrush="{Binding AccentHex, Converter={StaticResource HexToBrush}}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="4"
+                                                        Padding="6,1"
+                                                        Margin="0,0,4,3"
+                                                        ToolTip="{Binding Summary}">
+                                                    <TextBlock FontSize="10" FontWeight="SemiBold">
+                                                        <Run Text="{Binding Name, Mode=OneWay}"/>
+                                                        <Run Text=" (" Foreground="#CBD5E1"/><Run Text="{Binding DurationDisplay, Mode=OneWay}" Foreground="#CBD5E1"/><Run Text=")" Foreground="#CBD5E1"/>
+                                                    </TextBlock>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- Compact Effective Affinities -->
                                     <TextBlock FontSize="11" Foreground="{StaticResource ImmuneBadgeFgBrush}" TextWrapping="Wrap"
                                                Visibility="{Binding HasImmunities, Converter={StaticResource BoolToVis}}"
-                                               Margin="0,2,0,0">
+                                               Margin="0,1,0,0">
                                         <Run Text="Immune: " FontWeight="SemiBold"/><Run Text="{Binding ImmunitiesSummary, Mode=OneWay}"/>
                                     </TextBlock>
                                     <TextBlock FontSize="11" Foreground="{StaticResource ResistBadgeFgBrush}" TextWrapping="Wrap"
                                                Visibility="{Binding HasResistances, Converter={StaticResource BoolToVis}}"
-                                               Margin="0,2,0,0">
+                                               Margin="0,1,0,0">
                                         <Run Text="Resist: " FontWeight="SemiBold"/><Run Text="{Binding ResistancesSummary, Mode=OneWay}"/>
                                     </TextBlock>
                                     <TextBlock FontSize="11" Foreground="{StaticResource WeakBadgeFgBrush}" TextWrapping="Wrap"
                                                Visibility="{Binding HasWeaknesses, Converter={StaticResource BoolToVis}}"
-                                               Margin="0,2,0,0">
+                                               Margin="0,1,0,0">
                                         <Run Text="Weak: " FontWeight="SemiBold"/><Run Text="{Binding WeaknessesSummary, Mode=OneWay}"/>
                                     </TextBlock>
                                 </StackPanel>
@@ -288,22 +329,23 @@
                 </Grid>
             </Border>
 
-            <!-- RIGHT COLUMN: Selected Enemy + Damage Entry + Combat Log -->
+            <!-- RIGHT COLUMN: Selected Enemy + Buffs/Debuffs + Damage Entry + Combat Log -->
             <Grid Grid.Column="2">
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
                 <!-- Empty State when no enemy is selected -->
-                <Border Grid.Row="0" Grid.RowSpan="2"
+                <Border Grid.Row="0" Grid.RowSpan="3"
                         Background="{StaticResource BgSurfaceBrush}"
                         BorderBrush="{StaticResource BorderSubtleBrush}"
                         BorderThickness="1"
                         CornerRadius="12"
                         Padding="32"
-                        Margin="0,0,0,14"
+                        Margin="0,0,0,12"
                         Visibility="{Binding HasSelectedEnemy, Converter={StaticResource InverseBoolToVis}}">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock Text="No Enemy Selected" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center"/>
@@ -312,14 +354,14 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Selected Enemy Details Card -->
+                <!-- 1. Selected Enemy Details Card -->
                 <Border Grid.Row="0"
                         Background="{StaticResource BgSurfaceBrush}"
                         BorderBrush="{StaticResource BorderSubtleBrush}"
                         BorderThickness="1"
                         CornerRadius="12"
-                        Padding="18"
-                        Margin="0,0,0,14"
+                        Padding="15"
+                        Margin="0,0,0,10"
                         Visibility="{Binding HasSelectedEnemy, Converter={StaticResource BoolToVis}}">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -329,16 +371,16 @@
                         </Grid.RowDefinitions>
 
                         <!-- Header + Quick Actions -->
-                        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <DockPanel Grid.Row="0" Margin="0,0,0,8">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding SelectedEnemy.Name}" FontSize="22" FontWeight="Bold"/>
+                                <TextBlock Text="{Binding SelectedEnemy.Name}" FontSize="20" FontWeight="Bold"/>
                                 <Border Background="#7F1D1D"
                                         CornerRadius="5"
                                         Padding="8,3"
                                         Margin="10,0,0,0"
                                         VerticalAlignment="Center"
                                         Visibility="{Binding SelectedEnemy.IsDefeated, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="DEFEATED" FontSize="11" FontWeight="Bold" Foreground="#FECACA"/>
+                                    <TextBlock Text="DEFEATED" FontSize="10.5" FontWeight="Bold" Foreground="#FECACA"/>
                                 </Border>
                             </StackPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
@@ -346,29 +388,29 @@
                                         Style="{StaticResource SubtleButtonStyle}"
                                         Margin="0,0,6,0"
                                         Command="{Binding ResetEnemyHpCommand}"/>
-                                <Button Content="Edit Stats"
+                                <Button Content="Edit Base Stats"
                                         Style="{StaticResource SubtleButtonStyle}"
                                         Click="OnEditSelectedEnemyClick"/>
                             </StackPanel>
                         </DockPanel>
 
                         <!-- HP Bar -->
-                        <StackPanel Grid.Row="1" Margin="0,0,0,14">
-                            <DockPanel Margin="0,0,0,5">
-                                <TextBlock Text="{Binding SelectedEnemy.HpDisplay}" FontSize="15" FontWeight="SemiBold"/>
+                        <StackPanel Grid.Row="1" Margin="0,0,0,10">
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock Text="{Binding SelectedEnemy.HpDisplay}" FontSize="14" FontWeight="SemiBold"/>
                                 <TextBlock DockPanel.Dock="Right"
                                            HorizontalAlignment="Right"
                                            Foreground="{StaticResource TextSecondaryBrush}"
-                                           FontSize="13"
+                                           FontSize="12.5"
                                            Text="{Binding SelectedEnemy.HpPercent, StringFormat={}{0:0.#}%}"/>
                             </DockPanel>
                             <ProgressBar Style="{StaticResource HpBarStyle}"
-                                         Height="14"
+                                         Height="12"
                                          Value="{Binding SelectedEnemy.HpPercent, Mode=OneWay}"
                                          Foreground="{Binding SelectedEnemy.HpPercent, Converter={StaticResource HpPercentToBrush}}"/>
                         </StackPanel>
 
-                        <!-- Reductions + Affinities Grid -->
+                        <!-- Effective Reductions + Effective Affinities Grid -->
                         <Grid Grid.Row="2">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -376,39 +418,51 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
 
-                            <!-- PR / ER / MR Boxes -->
+                            <!-- Effective PR / ER / MR Boxes -->
                             <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                <Border Background="{StaticResource BgInputBrush}" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,8,0">
+                                <Border Background="{StaticResource BgInputBrush}" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="11,6" Margin="0,0,7,0">
                                     <StackPanel HorizontalAlignment="Center">
-                                        <TextBlock Text="PHYSICAL (PR)" FontSize="10" FontWeight="Bold" Foreground="#F59E0B" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="{Binding SelectedEnemy.PhysicalReduction, StringFormat={}{0:0.#}%}" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                        <TextBlock Text="PHYSICAL (PR)" FontSize="9.5" FontWeight="Bold" Foreground="#F59E0B" HorizontalAlignment="Center"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,1,0,0">
+                                            <TextBlock Text="{Binding SelectedEnemy.EffectivePhysicalReduction, StringFormat={}{0:0.#}%}" FontSize="16" FontWeight="Bold"/>
+                                            <TextBlock Text="{Binding SelectedEnemy.PhysicalDeltaText}" FontSize="11" FontWeight="Bold" Foreground="#FDE68A" VerticalAlignment="Center" Margin="4,0,0,0"
+                                                       Visibility="{Binding SelectedEnemy.HasPhysicalDelta, Converter={StaticResource BoolToVis}}"/>
+                                        </StackPanel>
                                     </StackPanel>
                                 </Border>
-                                <Border Background="{StaticResource BgInputBrush}" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,8,0">
+                                <Border Background="{StaticResource BgInputBrush}" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="11,6" Margin="0,0,7,0">
                                     <StackPanel HorizontalAlignment="Center">
-                                        <TextBlock Text="ELEMENTAL (ER)" FontSize="10" FontWeight="Bold" Foreground="#38BDF8" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="{Binding SelectedEnemy.ElementalReduction, StringFormat={}{0:0.#}%}" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                        <TextBlock Text="ELEMENTAL (ER)" FontSize="9.5" FontWeight="Bold" Foreground="#38BDF8" HorizontalAlignment="Center"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,1,0,0">
+                                            <TextBlock Text="{Binding SelectedEnemy.EffectiveElementalReduction, StringFormat={}{0:0.#}%}" FontSize="16" FontWeight="Bold"/>
+                                            <TextBlock Text="{Binding SelectedEnemy.ElementalDeltaText}" FontSize="11" FontWeight="Bold" Foreground="#BAE6FD" VerticalAlignment="Center" Margin="4,0,0,0"
+                                                       Visibility="{Binding SelectedEnemy.HasElementalDelta, Converter={StaticResource BoolToVis}}"/>
+                                        </StackPanel>
                                     </StackPanel>
                                 </Border>
-                                <Border Background="{StaticResource BgInputBrush}" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="12,8">
+                                <Border Background="{StaticResource BgInputBrush}" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="11,6">
                                     <StackPanel HorizontalAlignment="Center">
-                                        <TextBlock Text="MAGIC (MR)" FontSize="10" FontWeight="Bold" Foreground="#C084FC" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="{Binding SelectedEnemy.MagicReduction, StringFormat={}{0:0.#}%}" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                        <TextBlock Text="MAGIC (MR)" FontSize="9.5" FontWeight="Bold" Foreground="#C084FC" HorizontalAlignment="Center"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,1,0,0">
+                                            <TextBlock Text="{Binding SelectedEnemy.EffectiveMagicReduction, StringFormat={}{0:0.#}%}" FontSize="16" FontWeight="Bold"/>
+                                            <TextBlock Text="{Binding SelectedEnemy.MagicDeltaText}" FontSize="11" FontWeight="Bold" Foreground="#E9D5FF" VerticalAlignment="Center" Margin="4,0,0,0"
+                                                       Visibility="{Binding SelectedEnemy.HasMagicDelta, Converter={StaticResource BoolToVis}}"/>
+                                        </StackPanel>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
 
-                            <!-- Resistances, Weaknesses & Immunities -->
+                            <!-- Effective Resistances, Weaknesses & Immunities -->
                             <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,0,0,3">
+                                <TextBlock FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,2">
                                     <Run Text="Immunities (×0): " Foreground="{StaticResource ImmuneBadgeFgBrush}" FontWeight="SemiBold"/>
                                     <Run Text="{Binding SelectedEnemy.ImmunitiesSummary, Mode=OneWay}" Foreground="{StaticResource TextPrimaryBrush}"/>
                                 </TextBlock>
-                                <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,0,0,3">
+                                <TextBlock FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,2">
                                     <Run Text="Resistances (×0.5): " Foreground="{StaticResource ResistBadgeFgBrush}" FontWeight="SemiBold"/>
                                     <Run Text="{Binding SelectedEnemy.ResistancesSummary, Mode=OneWay}" Foreground="{StaticResource TextPrimaryBrush}"/>
                                 </TextBlock>
-                                <TextBlock FontSize="12" TextWrapping="Wrap">
+                                <TextBlock FontSize="11.5" TextWrapping="Wrap">
                                     <Run Text="Weaknesses (×2): " Foreground="{StaticResource WeakBadgeFgBrush}" FontWeight="SemiBold"/>
                                     <Run Text="{Binding SelectedEnemy.WeaknessesSummary, Mode=OneWay}" Foreground="{StaticResource TextPrimaryBrush}"/>
                                 </TextBlock>
@@ -417,25 +471,160 @@
                     </Grid>
                 </Border>
 
-                <!-- Deal Damage / Heal Calculator Card -->
+                <!-- 2. Buffs & Debuffs Tracker Card (Wired to Damage Math) -->
                 <Border Grid.Row="1"
                         Background="{StaticResource BgSurfaceBrush}"
                         BorderBrush="{StaticResource BorderSubtleBrush}"
                         BorderThickness="1"
                         CornerRadius="12"
-                        Padding="18"
-                        Margin="0,0,0,14"
+                        Padding="14"
+                        Margin="0,0,0,10"
                         Visibility="{Binding HasSelectedEnemy, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
-                        <TextBlock Text="DEAL DAMAGE / HEAL" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,12"/>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="ACTIVE BUFFS &amp; DEBUFFS (APPLIES TO ARMOR &amp; AFFINITY DAMAGE MATH)" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                            <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Content="Clear All" Style="{StaticResource SubtleButtonStyle}" Padding="8,2" FontSize="10.5" Command="{Binding ClearEffectsCommand}"/>
+                        </DockPanel>
+
+                        <!-- Quick-Add Effect Form -->
+                        <Grid Margin="0,0,0,7">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="78"/>
+                                <ColumnDefinition Width="6"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="6"/>
+                                <ColumnDefinition Width="50"/>
+                                <ColumnDefinition Width="5"/>
+                                <ColumnDefinition Width="50"/>
+                                <ColumnDefinition Width="5"/>
+                                <ColumnDefinition Width="50"/>
+                                <ColumnDefinition Width="6"/>
+                                <ColumnDefinition Width="106"/>
+                                <ColumnDefinition Width="5"/>
+                                <ColumnDefinition Width="64"/>
+                                <ColumnDefinition Width="6"/>
+                                <ColumnDefinition Width="154"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Type" FontSize="9.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,2"/>
+                                <ComboBox ItemsSource="{Binding EffectTypeOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding NewEffectIsDebuff}"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Name (optional)" FontSize="9.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,2"/>
+                                <TextBox Text="{Binding NewEffectName, UpdateSourceTrigger=PropertyChanged}" Padding="7,5" FontSize="12" ToolTip="e.g. Armor Shred, Fire Vulnerability, Stunned (auto-named if left blank)"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="PR Δ%" FontSize="9.5" Foreground="#F59E0B" Margin="0,0,0,2"/>
+                                <TextBox Text="{Binding NewEffectPrText, UpdateSourceTrigger=PropertyChanged}" Padding="5,5" FontSize="12" ToolTip="Physical Reduction modifier (e.g. -15 or +20)"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="6">
+                                <TextBlock Text="ER Δ%" FontSize="9.5" Foreground="#38BDF8" Margin="0,0,0,2"/>
+                                <TextBox Text="{Binding NewEffectErText, UpdateSourceTrigger=PropertyChanged}" Padding="5,5" FontSize="12" ToolTip="Elemental Reduction modifier (e.g. -20 or +15)"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="8">
+                                <TextBlock Text="MR Δ%" FontSize="9.5" Foreground="#C084FC" Margin="0,0,0,2"/>
+                                <TextBox Text="{Binding NewEffectMrText, UpdateSourceTrigger=PropertyChanged}" Padding="5,5" FontSize="12" ToolTip="Magic Reduction modifier (e.g. -10 or +25)"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="10">
+                                <TextBlock Text="Damage Type" FontSize="9.5" Foreground="#FACC15" Margin="0,0,0,2"/>
+                                <ComboBox ItemsSource="{Binding AllDamageTypes}" DisplayMemberPath="Name" SelectedValuePath="Type" SelectedValue="{Binding NewEffectDamageType}"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="12">
+                                <TextBlock Text="Type DR%" FontSize="9.5" Foreground="#F97316" Margin="0,0,0,2"/>
+                                <TextBox Text="{Binding NewEffectTypeDrText, UpdateSourceTrigger=PropertyChanged}" Padding="5,5" FontSize="12"
+                                         ToolTip="Specific Damage Type % modifier: +25 = 25% damage reduction, -30 = +30% increased damage taken"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="14">
+                                <TextBlock Text="Affinity Override" FontSize="9.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,2"/>
+                                <ComboBox ItemsSource="{Binding AffinityEffectOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding NewEffectAffinityKind}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="6"/>
+                                <ColumnDefinition Width="52"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBox Grid.Column="0" Text="{Binding NewEffectNotes, UpdateSourceTrigger=PropertyChanged}" Padding="7,4" FontSize="11.5" ToolTip="Optional status notes (e.g. Stunned, Rooted, Disadvantage on attacks)"/>
+                            <TextBlock Grid.Column="2" Text="Rounds:" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                            <TextBox Grid.Column="4" Text="{Binding NewEffectRoundsText, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" FontSize="12"/>
+                            <CheckBox Grid.Column="6" Content="Perm" IsChecked="{Binding NewEffectIsPermanent}" VerticalAlignment="Center"/>
+                            <Button Grid.Column="8" Content="+ Add Effect" Style="{StaticResource PrimaryButtonStyle}" Padding="12,5" FontSize="12" Command="{Binding AddEffectCommand}"/>
+                        </Grid>
+
+                        <!-- Active Effect Pills for Selected Enemy -->
+                        <ItemsControl ItemsSource="{Binding SelectedEnemy.ActiveEffects}"
+                                      Visibility="{Binding SelectedEnemy.HasActiveEffects, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{Binding BadgeBgHex, Converter={StaticResource HexToBrush}}"
+                                            BorderBrush="{Binding AccentHex, Converter={StaticResource HexToBrush}}"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            Padding="8,4"
+                                            Margin="0,0,6,5">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding KindLabel}" FontSize="9" FontWeight="Bold" Foreground="{Binding AccentHex, Converter={StaticResource HexToBrush}}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <TextBlock Text="{Binding Name}" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                            <TextBlock Text=" · " Foreground="#64748B" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="#CBD5E1" VerticalAlignment="Center"/>
+                                            <Border Background="#0B1220" CornerRadius="4" Padding="5,1" Margin="6,0,6,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding DurationDisplay}" FontSize="10" Foreground="#38BDF8"/>
+                                            </Border>
+                                            <Button Content="✕"
+                                                    Style="{StaticResource SmallDangerButtonStyle}"
+                                                    Padding="5,1"
+                                                    FontSize="10"
+                                                    Command="{Binding DataContext.RemoveEffectCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. Deal Damage / Heal Calculator Card -->
+                <Border Grid.Row="2"
+                        Background="{StaticResource BgSurfaceBrush}"
+                        BorderBrush="{StaticResource BorderSubtleBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="14"
+                        Margin="0,0,0,10"
+                        Visibility="{Binding HasSelectedEnemy, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <TextBlock Text="DEAL DAMAGE / HEAL" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,9"/>
 
                         <!-- Damage Input Row -->
-                        <Grid Margin="0,0,0,14">
+                        <Grid Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="150"/>
-                                <ColumnDefinition Width="12"/>
-                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="120"/>
                                 <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="8"/>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
@@ -444,7 +633,7 @@
                                      Grid.Column="0"
                                      Text="{Binding DamageAmountText, UpdateSourceTrigger=PropertyChanged}"
                                      IsUndoEnabled="False"
-                                     FontSize="16"
+                                     FontSize="15"
                                      FontWeight="Bold"
                                      KeyDown="OnDamageInputKeyDown"
                                      ToolTip="Enter incoming raw damage or healing amount and press Enter"/>
@@ -452,13 +641,13 @@
                             <Button Grid.Column="2"
                                     Content="Apply Damage"
                                     Style="{StaticResource DamageButtonStyle}"
-                                    Padding="18,9"
+                                    Padding="16,8"
                                     Command="{Binding ApplyDamageCommand}"/>
 
                             <Button Grid.Column="4"
                                     Content="+ Heal"
                                     Style="{StaticResource HealButtonStyle}"
-                                    Padding="16,9"
+                                    Padding="14,8"
                                     Command="{Binding HealEnemyCommand}"/>
 
                             <!-- Live Final Damage Preview -->
@@ -467,21 +656,21 @@
                                     BorderBrush="{StaticResource BorderSubtleBrush}"
                                     BorderThickness="1"
                                     CornerRadius="8"
-                                    Padding="12,6"
-                                    Margin="14,0,0,0"
+                                    Padding="11,5"
+                                    Margin="12,0,0,0"
                                     VerticalAlignment="Center">
                                 <StackPanel>
                                     <DockPanel>
-                                        <TextBlock Text="CALCULATED RESULT" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="CALCULATED RESULT" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
                                         <TextBlock DockPanel.Dock="Right"
                                                    HorizontalAlignment="Right"
                                                    Text="{Binding LivePreviewFinalText}"
-                                                   FontSize="14"
+                                                   FontSize="13.5"
                                                    FontWeight="Bold"
                                                    Foreground="#F97316"/>
                                     </DockPanel>
                                     <TextBlock Text="{Binding LivePreviewBreakdown}"
-                                               FontSize="11.5"
+                                               FontSize="11"
                                                Foreground="{StaticResource TextSecondaryBrush}"
                                                TextTrimming="CharacterEllipsis"
                                                ToolTip="{Binding LivePreviewBreakdown}"/>
@@ -489,53 +678,57 @@
                             </Border>
                         </Grid>
 
-                        <!-- Categorized Damage Type Picker -->
+                        <!-- Categorized Damage Type Picker (Compact 3 Rows) -->
                         <StackPanel>
-                            <TextBlock Text="PHYSICAL (uses PR)" FontSize="10.5" FontWeight="Bold" Foreground="#F59E0B" Margin="0,0,0,6"/>
-                            <ItemsControl ItemsSource="{Binding PhysicalDamageTypes}" ItemTemplate="{StaticResource DamageTypePillTemplate}" Margin="0,0,0,6">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
-
-                            <TextBlock Text="ELEMENTAL (uses ER)" FontSize="10.5" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,6"/>
-                            <ItemsControl ItemsSource="{Binding ElementalDamageTypes}" ItemTemplate="{StaticResource DamageTypePillTemplate}" Margin="0,0,0,6">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
-
-                            <TextBlock Text="MAGICAL (uses MR)" FontSize="10.5" FontWeight="Bold" Foreground="#C084FC" Margin="0,0,0,6"/>
-                            <ItemsControl ItemsSource="{Binding MagicalDamageTypes}" ItemTemplate="{StaticResource DamageTypePillTemplate}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
+                            <Grid Margin="0,0,0,3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="108"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="PHYSICAL (PR)" FontSize="9.5" FontWeight="Bold" Foreground="#F59E0B" VerticalAlignment="Center" Margin="0,0,6,4"/>
+                                <ItemsControl Grid.Column="1" ItemsSource="{Binding PhysicalDamageTypes}" ItemTemplate="{StaticResource DamageTypePillTemplate}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </Grid>
+                            <Grid Margin="0,0,0,3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="108"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="ELEMENTAL (ER)" FontSize="9.5" FontWeight="Bold" Foreground="#38BDF8" VerticalAlignment="Center" Margin="0,0,6,4"/>
+                                <ItemsControl Grid.Column="1" ItemsSource="{Binding ElementalDamageTypes}" ItemTemplate="{StaticResource DamageTypePillTemplate}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="108"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="MAGICAL (MR)" FontSize="9.5" FontWeight="Bold" Foreground="#C084FC" VerticalAlignment="Center" Margin="0,0,6,4"/>
+                                <ItemsControl Grid.Column="1" ItemsSource="{Binding MagicalDamageTypes}" ItemTemplate="{StaticResource DamageTypePillTemplate}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </Grid>
                         </StackPanel>
                     </StackPanel>
                 </Border>
 
-                <!-- Combat Log -->
-                <Border Grid.Row="2"
+                <!-- 4. Combat Log -->
+                <Border Grid.Row="3"
                         Background="{StaticResource BgSurfaceAltBrush}"
                         BorderBrush="{StaticResource BorderSubtleBrush}"
                         BorderThickness="1"
                         CornerRadius="12"
-                        Padding="14">
+                        Padding="12">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                            <TextBlock Text="COMBAT LOG" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                        <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                            <TextBlock Text="COMBAT LOG" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                             <Button DockPanel.Dock="Right"
                                     HorizontalAlignment="Right"
                                     Content="Clear"
@@ -553,7 +746,7 @@
                             <ListBox.ItemContainerStyle>
                                 <Style TargetType="ListBoxItem">
                                     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                                    <Setter Property="Padding" Value="0,3"/>
+                                    <Setter Property="Padding" Value="0,2"/>
                                     <Setter Property="Focusable" Value="False"/>
                                     <Setter Property="Template">
                                         <Setter.Value>
@@ -570,23 +763,23 @@
                                             BorderBrush="#1E293B"
                                             BorderThickness="1"
                                             CornerRadius="6"
-                                            Padding="10,6">
+                                            Padding="9,5">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="58"/>
+                                                <ColumnDefinition Width="56"/>
                                                 <ColumnDefinition Width="Auto"/>
                                                 <ColumnDefinition Width="*"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="{Binding TimeText}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="0" Text="{Binding TimeText}" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
                                             <Border Grid.Column="1"
                                                     Background="{Binding AccentHex, Converter={StaticResource HexToBrush}}"
                                                     CornerRadius="4"
                                                     Padding="7,2"
-                                                    Margin="0,0,10,0"
+                                                    Margin="0,0,8,0"
                                                     VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding ActionLabel}" FontSize="11" FontWeight="Bold" Foreground="#0B1220"/>
+                                                <TextBlock Text="{Binding ActionLabel}" FontSize="10.5" FontWeight="Bold" Foreground="#0B1220"/>
                                             </Border>
-                                            <TextBlock Grid.Column="2" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center">
+                                            <TextBlock Grid.Column="2" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center">
                                                 <Run Text="{Binding EnemyName, Mode=OneWay}" FontWeight="SemiBold"/>
                                                 <Run Text=" — " Foreground="{StaticResource TextMutedBrush}"/>
                                                 <Run Text="{Binding Details, Mode=OneWay}" Foreground="#CBD5E1"/>

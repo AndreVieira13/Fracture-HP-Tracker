@@ -25,8 +25,13 @@ public static class DamageCalculator
 
         var info = DamageCatalog.GetInfo(damageType);
         var sanitizedRaw = Math.Max(0, rawDamage);
-        var reductionPercent = Math.Clamp(enemy.GetReductionFor(info.Category), 0, 100);
-        var affinity = enemy.GetAffinityFor(damageType);
+        var baseReduction = Math.Clamp(enemy.GetReductionFor(info.Category), 0, 100);
+        var bonusReduction = enemy.GetReductionBonusFor(info.Category);
+        var reductionPercent = Math.Clamp(enemy.GetEffectiveReductionFor(info.Category), 0, 100);
+
+        var baseAffinity = enemy.GetAffinityFor(damageType);
+        var affinity = enemy.GetEffectiveAffinityFor(damageType);
+        var affinityOverridden = affinity != baseAffinity;
 
         var multiplier = affinity switch
         {
@@ -38,33 +43,56 @@ public static class DamageCalculator
 
         var reductionDecimal = (decimal)reductionPercent;
         var afterReduction = sanitizedRaw * (1.0m - reductionDecimal / 100.0m);
-        var exactDamage = afterReduction * multiplier;
+
+        var specificDelta = enemy.GetSpecificDamageReductionFor(damageType);
+        var afterSpecific = specificDelta != 0
+            ? afterReduction * (1.0m - (decimal)specificDelta / 100.0m)
+            : afterReduction;
+
+        var exactDamage = afterSpecific * multiplier;
         var finalDamage = Math.Max(0, (int)Math.Floor(exactDamage));
 
         var steps = new List<string> { $"{sanitizedRaw} {info.Name}" };
 
         if (affinity == DamageAffinity.Immunity)
         {
-            steps.Add("Immune ×0");
+            steps.Add(affinityOverridden ? "Immune ×0 [effect]" : "Immune ×0");
         }
         else
         {
+            var modTag = bonusReduction != 0
+                ? $" [base {baseReduction:0.#}% {(bonusReduction > 0 ? "+" : "")}{bonusReduction:0.#}%]"
+                : string.Empty;
+
             if (reductionPercent > 0)
             {
-                steps.Add($"-{reductionPercent:0.#}% {info.CategoryShortLabel} ({afterReduction:0.##})");
+                steps.Add($"-{reductionPercent:0.#}% {info.CategoryShortLabel}{modTag} ({afterReduction:0.##})");
             }
             else
             {
-                steps.Add($"0% {info.CategoryShortLabel}");
+                steps.Add($"0% {info.CategoryShortLabel}{modTag}");
+            }
+
+            if (specificDelta > 0)
+            {
+                steps.Add($"-{specificDelta:0.#}% {info.Name} ({afterSpecific:0.##})");
+            }
+            else if (specificDelta < 0)
+            {
+                steps.Add($"+{Math.Abs(specificDelta):0.#}% {info.Name} dmg ({afterSpecific:0.##})");
             }
 
             if (affinity == DamageAffinity.Resistance)
             {
-                steps.Add("Resistant ×0.5");
+                steps.Add(affinityOverridden ? "Resistant ×0.5 [effect]" : "Resistant ×0.5");
             }
             else if (affinity == DamageAffinity.Weakness)
             {
-                steps.Add("Weak ×2");
+                steps.Add(affinityOverridden ? "Weak ×2 [effect]" : "Weak ×2");
+            }
+            else if (affinityOverridden)
+            {
+                steps.Add("Normal ×1 [effect]");
             }
         }
 
