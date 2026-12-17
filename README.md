@@ -7,21 +7,24 @@ A lightweight, dark-themed Windows desktop app built with **C# and WPF (.NET 9)*
 ## Features
 
 - **Enemy Roster Management:** Add, edit, duplicate, and remove enemies during combat.
-- **Category-Based Damage Reduction (%):**
-  - **PR** — Physical Reduction (`0–100%`)
-  - **ER** — Elemental Reduction (`0–100%`)
-  - **MR** — Magic Reduction (`0–100%`)
-- **Per-Type Affinities:** Configure **Resistance (`×0.5`)**, **Weakness (`×2`)**, or **Immunity (`×0`)** for each of the 13 damage types.
+- **Manual HP & Shield Controls:** Set an enemy's current HP or active Shield / Temp HP directly (`Set HP` / `Shield`) with instant Undo (`Ctrl+Z`) and Combat Log entries.
+- **Category-Based Damage Reduction (% — 75% Max Cap):**
+  - **PR** — Physical Reduction (`0–75%`)
+  - **ER** — Elemental Reduction (`0–75%`)
+  - **MR** — Magic Reduction (`0–75%`)
+- **Per-Type Affinities:** Configure **Resistance (`÷2`, round down)**, **Weakness (`×2`)**, or **Immunity (`×0`)** for each of the 13 damage types.
 - **Active Buffs & Debuffs (Wired Directly into Damage Math):**
   - Track timed (rounds) or permanent **Buffs** and **Debuffs** per enemy with optional status notes.
-  - **Armor Modifiers (`PR Δ%`, `ER Δ%`, `MR Δ%`):** Dynamically increase or shred enemy armor reductions (`0–100%`) with delta badges on both cards and details.
-  - **Specific Damage-Type `%` Modifiers (`Type DR%`):** Apply percentage damage reduction (`+25%` → `×0.75`) or increased damage taken (`-30%` → `+30%` damage) to any individual damage type.
-  - **Affinity Overrides:** Temporarily **Inflict Weakness (`×2`)**, **Grant Resistance (`×0.5`)**, **Grant Immunity (`×0`)**, **Remove Immunity**, or **Force Normal (`×1`)** on any of the 13 damage types.
-  - **Round Tracker (`▶ Next Round`):** Ticks down temporary buffs and debuffs across all enemies (both buffs and debuffs skip reducing on their 1st active round and start counting down on round 2) and automatically clears expired effects.
-- **One-Click Damage Calculation:** Select the damage type and enter the raw damage—the app shows a live formula breakdown (including active buff/debuff modifiers) and always rounds fractional damage **down** (floor).
-- **Undo (`Ctrl+Z` & Button):** Revert damage, healing, HP resets, buff/debuff changes, round advances, edits, additions, removals, duplicates, and imports.
-- **JSON Encounter Export & Import:** Save all creatures' stats, current HP, and active buffs/debuffs to JSON to resume encounters later.
-- **Combat Log:** Timestamped breakdown of every hit, heal, buff/debuff, and round change during the session.
+  - **Armor Modifiers (`PR Δ%`, `ER Δ%`, `MR Δ%`):** Dynamically increase or shred enemy armor reductions (combined Defense Pool capped at **75%** per Fracture rules) with delta badges on both cards and details.
+  - **Specific Damage-Type `%` Modifiers (`Type DR%`):** Apply percentage damage reduction (`+25%`, stacks into the 75% cap) or increased damage taken (`-30%` → `+30%` vulnerability) to any individual damage type.
+  - **Affinity Overrides:** Temporarily **Inflict Weakness (`×2`)**, **Grant Resistance (`÷2`)**, **Grant Immunity (`×0`)**, **Remove Immunity**, or **Force Normal (`×1`)** on any of the 13 damage types.
+  - **Round Tracker (`▶ Next Round`):** Follows Fracture's *Cast Turn Does Not Count* rule — both buffs and debuffs skip ticking on the round they are applied and start counting down on subsequent rounds, automatically clearing expired effects.
+- **Fracture 6-Step Damage Calculator (Auto-Clearing One-Shot Inputs):**
+  - Supports **Step 1 Raw Damage**, **Step 2 Output Debuff / Augmentation (`MOD %`, max `-75%` reduction)**, **Step 3 Defense / Save Modifiers (`Partial Block -50%`, `AOE Save -50%`, `Fail Penalty +50%`)**, **Step 4 Capped Defense Pool (`75%`) + Armor Penetration (`PEN %`)**, **Step 5 Immunity / Resistance / Weakness + Minimum 1 Damage**, **Step 6 Shield / Temp HP absorption**, and an **Unmitigated** toggle (skips Steps 2–5).
+  - Live formula breakdown rounds fractions **down** at each step, and all one-shot fields clear automatically after applying damage.
+- **Undo (`Ctrl+Z` & Button):** Revert damage, shields, healing, manual HP sets, HP resets, buff/debuff changes, round advances, edits, additions, removals, duplicates, and imports.
+- **JSON Encounter Export & Import:** Save all creatures' stats, current HP, shields, and active buffs/debuffs to JSON to resume encounters later.
+- **Combat Log:** Timestamped breakdown of every hit, heal, shield change, manual HP edit, buff/debuff, and round change during the session.
 
 ---
 
@@ -83,18 +86,19 @@ The standalone executable will be output to `publish\RPGHPTracker-Portable\RPGHP
 
 ## Damage Calculation & Types
 
-Damage is computed using exact `decimal` arithmetic and always rounded **down** (`Math.Floor`):
+Damage follows the **Fracture 6-Step Damage Calculation Order** using exact `decimal` arithmetic, rounding fractions **down** (`Math.Floor`) at each step (minimum **1 damage** on non-immune hits):
 
 ```text
-AfterCategory = RawDamage × (1 - EffectiveCategoryReduction% / 100)
-AfterSpecific = AfterCategory × (1 - SpecificTypeDR% / 100)
-Final Damage  = Floor( AfterSpecific × EffectiveAffinityMultiplier )
+Step 1: Base Damage
+Step 2: Attacker Output Debuffs / Augmentation (MOD %, reduction capped at -75%)
+Step 3: Defense & Save Modifiers (Partial Block -50%, AOE Save -50%, Fail Penalty +50%)
+Step 4: Target Defense Pool (PR/ER/MR + positive Type DR%, capped at 75%), then Armor Pen (PEN %)
+Step 5: Immunity (0) | Resistance (÷2, floor) | Weakness (×2)  [min 1 dmg unless Immune]
+Step 6: Subtract active Shield / Temp HP, then apply remainder to HP
 ```
 
-- **Normal:** `×1.0`
-- **Resistance:** `×0.5`
-- **Weakness:** `×2.0`
-- **Immunity:** `×0.0` (always `0` damage)
+- **Unmitigated Damage:** Skips Steps 2–5 and applies directly to Step 6 (Shields & HP).
+- **Normal:** `×1` · **Resistance:** `÷2` (floor) · **Weakness:** `×2` · **Immunity:** `0` damage.
 
 ### Damage Categories
 

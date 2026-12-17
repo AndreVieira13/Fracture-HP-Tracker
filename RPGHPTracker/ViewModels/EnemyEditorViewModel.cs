@@ -170,19 +170,19 @@ public sealed class EnemyEditorViewModel : INotifyPropertyChanged
 
         if (!TryParsePercent(PhysicalReductionText, out pr))
         {
-            ValidationMessage = "Physical Reduction (PR) must be a number between 0 and 100.";
+            ValidationMessage = "Physical Reduction (PR) must be a number between 0 and 75 (max 75%).";
             return false;
         }
 
         if (!TryParsePercent(ElementalReductionText, out er))
         {
-            ValidationMessage = "Elemental Reduction (ER) must be a number between 0 and 100.";
+            ValidationMessage = "Elemental Reduction (ER) must be a number between 0 and 75 (max 75%).";
             return false;
         }
 
         if (!TryParsePercent(MagicReductionText, out mr))
         {
-            ValidationMessage = "Magic Reduction (MR) must be a number between 0 and 100.";
+            ValidationMessage = "Magic Reduction (MR) must be a number between 0 and 75 (max 75%).";
             return false;
         }
 
@@ -243,7 +243,7 @@ public sealed class EnemyEditorViewModel : INotifyPropertyChanged
 
         return double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
                && value >= 0
-               && value <= 100;
+               && value <= Enemy.MaxDamageReductionPercent;
     }
 
     private static IReadOnlyList<DamageAffinityItem> BuildItems(DamageCategory category, Enemy? existingEnemy) =>

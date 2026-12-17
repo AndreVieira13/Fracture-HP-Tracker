@@ -18,6 +18,7 @@ public sealed record EnemySnapshot(
     string Name,
     int MaxHp,
     int CurrentHp,
+    int ShieldHp,
     double PhysicalReduction,
     double ElementalReduction,
     double MagicReduction,
@@ -28,6 +29,7 @@ public sealed record EnemySnapshot(
         enemy.Name,
         enemy.MaxHp,
         enemy.CurrentHp,
+        enemy.ShieldHp,
         enemy.PhysicalReduction,
         enemy.ElementalReduction,
         enemy.MagicReduction,
@@ -39,6 +41,7 @@ public sealed record EnemySnapshot(
         enemy.Name = Name;
         enemy.MaxHp = MaxHp;
         enemy.CurrentHp = CurrentHp;
+        enemy.ShieldHp = ShieldHp;
         enemy.PhysicalReduction = PhysicalReduction;
         enemy.ElementalReduction = ElementalReduction;
         enemy.MagicReduction = MagicReduction;
@@ -54,6 +57,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly Stack<UndoEntry> _undoStack = new();
     private Enemy? _selectedEnemy;
     private string _damageAmountText = "10";
+    private string _damageModifierPercentText = string.Empty;
+    private DefenseSaveModifier _selectedDefenseModifier = DefenseSaveModifier.None;
+    private string _armorPenetrationPercentText = string.Empty;
+    private bool _isUnmitigatedDamage;
+    private string _setHpText = string.Empty;
+    private string _setShieldText = string.Empty;
     private DamageTypeInfo _selectedDamageType = DamageCatalog.GetInfo(DamageType.Slashing);
     private DamageCalculationResult? _livePreview;
     private int _roundNumber = 1;
@@ -88,14 +97,24 @@ public sealed class MainViewModel : INotifyPropertyChanged
         [
             new(AffinityEffectKind.None, "No Affinity Change"),
             new(AffinityEffectKind.InflictWeakness, "Inflict Weakness (×2)"),
-            new(AffinityEffectKind.GrantResistance, "Grant Resistance (×0.5)"),
+            new(AffinityEffectKind.GrantResistance, "Grant Resistance (÷2)"),
             new(AffinityEffectKind.GrantImmunity, "Grant Immunity (×0)"),
             new(AffinityEffectKind.RemoveImmunity, "Remove Immunity"),
             new(AffinityEffectKind.ForceNormal, "Force Normal (×1)")
         ];
 
+        DefenseModifierOptions =
+        [
+            new(DefenseSaveModifier.None, "Direct Hit (×1)"),
+            new(DefenseSaveModifier.PartialBlockMinus50, "Partial Block (-50%)"),
+            new(DefenseSaveModifier.AoeSaveMinus50, "AOE Save (-50%)"),
+            new(DefenseSaveModifier.DefenseFailPlus50, "Fail Penalty (+50%)")
+        ];
+
         ApplyDamageCommand = new RelayCommand(ApplyDamage, CanApplyDamage);
         HealEnemyCommand = new RelayCommand(HealEnemy, CanHealEnemy);
+        SetEnemyHpCommand = new RelayCommand(SetSelectedEnemyHp, CanSetEnemyHp);
+        SetEnemyShieldCommand = new RelayCommand(SetSelectedEnemyShield, CanSetEnemyShield);
         ResetEnemyHpCommand = new RelayCommand(ResetSelectedEnemyHp, () => SelectedEnemy is not null);
         RemoveEnemyCommand = new RelayCommand(RemoveEnemy, param => (param as Enemy ?? SelectedEnemy) is not null);
         DuplicateEnemyCommand = new RelayCommand(DuplicateEnemy, param => (param as Enemy ?? SelectedEnemy) is not null);
@@ -126,9 +145,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public IReadOnlyList<DamageTypeInfo> AllDamageTypes { get; }
     public IReadOnlyList<NamedOption<bool>> EffectTypeOptions { get; }
     public IReadOnlyList<NamedOption<AffinityEffectKind>> AffinityEffectOptions { get; }
+    public IReadOnlyList<NamedOption<DefenseSaveModifier>> DefenseModifierOptions { get; }
 
     public RelayCommand ApplyDamageCommand { get; }
     public RelayCommand HealEnemyCommand { get; }
+    public RelayCommand SetEnemyHpCommand { get; }
+    public RelayCommand SetEnemyShieldCommand { get; }
     public RelayCommand ResetEnemyHpCommand { get; }
     public RelayCommand RemoveEnemyCommand { get; }
     public RelayCommand DuplicateEnemyCommand { get; }
@@ -173,7 +195,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasSelectedEnemy));
+            SetHpText = string.Empty;
+            SetShieldText = string.Empty;
             UpdateLivePreview();
+            SetEnemyHpCommand.RaiseCanExecuteChanged();
+            SetEnemyShieldCommand.RaiseCanExecuteChanged();
             AddEffectCommand.RaiseCanExecuteChanged();
             ClearEffectsCommand.RaiseCanExecuteChanged();
         }
@@ -189,6 +215,78 @@ public sealed class MainViewModel : INotifyPropertyChanged
             if (SetField(ref _damageAmountText, value))
             {
                 UpdateLivePreview();
+            }
+        }
+    }
+
+    public string DamageModifierPercentText
+    {
+        get => _damageModifierPercentText;
+        set
+        {
+            if (SetField(ref _damageModifierPercentText, value))
+            {
+                UpdateLivePreview();
+            }
+        }
+    }
+
+    public DefenseSaveModifier SelectedDefenseModifier
+    {
+        get => _selectedDefenseModifier;
+        set
+        {
+            if (SetField(ref _selectedDefenseModifier, value))
+            {
+                UpdateLivePreview();
+            }
+        }
+    }
+
+    public string ArmorPenetrationPercentText
+    {
+        get => _armorPenetrationPercentText;
+        set
+        {
+            if (SetField(ref _armorPenetrationPercentText, value))
+            {
+                UpdateLivePreview();
+            }
+        }
+    }
+
+    public bool IsUnmitigatedDamage
+    {
+        get => _isUnmitigatedDamage;
+        set
+        {
+            if (SetField(ref _isUnmitigatedDamage, value))
+            {
+                UpdateLivePreview();
+            }
+        }
+    }
+
+    public string SetHpText
+    {
+        get => _setHpText;
+        set
+        {
+            if (SetField(ref _setHpText, value))
+            {
+                SetEnemyHpCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public string SetShieldText
+    {
+        get => _setShieldText;
+        set
+        {
+            if (SetField(ref _setShieldText, value))
+            {
+                SetEnemyShieldCommand.RaiseCanExecuteChanged();
             }
         }
     }
@@ -222,7 +320,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public bool HasLivePreview => LivePreview is not null;
 
     public string LivePreviewFinalText =>
-        LivePreview is null ? "—" : $"{LivePreview.FinalDamage} dmg";
+        LivePreview is null
+            ? "—"
+            : LivePreview.ShieldAbsorbed > 0
+                ? $"{LivePreview.FinalDamage} dmg ({LivePreview.HpDamage} HP)"
+                : $"{LivePreview.FinalDamage} dmg";
 
     public string LivePreviewBreakdown =>
         LivePreview is null
@@ -566,18 +668,32 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private static double ParseSignedDouble(string text, double min = -100, double max = 100)
     {
-        var clean = (text ?? string.Empty).Trim().TrimEnd('%');
+        var clean = (text ?? string.Empty).Trim().TrimEnd('%').Replace(',', '.');
         return double.TryParse(clean, NumberStyles.Float, CultureInfo.InvariantCulture, out var val)
             ? Math.Clamp(val, min, max)
             : 0;
     }
 
-    // --- Damage, Heal, Reset, Duplicate, Remove ---
+    // --- Damage, Heal, Set HP/Shield, Reset, Duplicate, Remove ---
+    private double GetGeneralModifierPercent() =>
+        ParseSignedDouble(DamageModifierPercentText, -1000, 1000);
+
+    private double GetArmorPenetrationPercent() =>
+        ParseSignedDouble(ArmorPenetrationPercentText, 0, 100);
+
     private bool TryGetPositiveAmount(out int amount) =>
         int.TryParse(DamageAmountText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out amount) && amount > 0;
 
+    private bool TryGetNonNegativeHp(out int hp) =>
+        int.TryParse(SetHpText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out hp) && hp >= 0;
+
+    private bool TryGetNonNegativeShield(out int shield) =>
+        int.TryParse(SetShieldText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out shield) && shield >= 0;
+
     private bool CanApplyDamage() => SelectedEnemy is not null && TryGetPositiveAmount(out _);
     private bool CanHealEnemy() => SelectedEnemy is not null && TryGetPositiveAmount(out _);
+    private bool CanSetEnemyHp() => SelectedEnemy is not null && TryGetNonNegativeHp(out _);
+    private bool CanSetEnemyShield() => SelectedEnemy is not null && TryGetNonNegativeShield(out _);
 
     private void ApplyDamage()
     {
@@ -588,23 +704,98 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
         var target = SelectedEnemy;
         var previousHp = target.CurrentHp;
-        var result = DamageCalculator.Calculate(target, rawAmount, SelectedDamageType.Type);
+        var previousShield = target.ShieldHp;
+        var result = DamageCalculator.Calculate(
+            target,
+            rawAmount,
+            SelectedDamageType.Type,
+            GetGeneralModifierPercent(),
+            SelectedDefenseModifier,
+            GetArmorPenetrationPercent(),
+            IsUnmitigatedDamage);
         target.ApplyDamage(result.FinalDamage);
 
-        PushUndo($"-{result.FinalDamage} HP on {target.Name}", () =>
+        PushUndo($"-{result.FinalDamage} dmg on {target.Name}", () =>
         {
             target.CurrentHp = previousHp;
+            target.ShieldHp = previousShield;
             SelectedEnemy = target;
         });
 
-        var statusSuffix = target.IsDefeated ? " [DEFEATED]" : $" ({target.CurrentHp}/{target.MaxHp} HP)";
+        var shieldSuffix = target.HasShield ? $" +{target.ShieldHp} Shield" : string.Empty;
+        var statusSuffix = target.IsDefeated ? " [DEFEATED]" : $" ({target.CurrentHp}/{target.MaxHp} HP{shieldSuffix})";
         AddLog(
             target.Name,
-            $"-{result.FinalDamage} HP",
+            result.ShieldAbsorbed > 0 ? $"-{result.FinalDamage} dmg" : $"-{result.FinalDamage} HP",
             $"{result.Breakdown}{statusSuffix}",
             result.DamageInfo.AccentHex);
 
         DamageAmountText = string.Empty;
+        DamageModifierPercentText = string.Empty;
+        ArmorPenetrationPercentText = string.Empty;
+        SelectedDefenseModifier = DefenseSaveModifier.None;
+        IsUnmitigatedDamage = false;
+        UpdateLivePreview();
+    }
+
+    private void SetSelectedEnemyHp()
+    {
+        if (SelectedEnemy is null || !TryGetNonNegativeHp(out var requestedHp))
+        {
+            return;
+        }
+
+        var target = SelectedEnemy;
+        var previousHp = target.CurrentHp;
+        var clampedHp = Math.Clamp(requestedHp, 0, target.MaxHp);
+        target.CurrentHp = clampedHp;
+
+        if (clampedHp != previousHp)
+        {
+            PushUndo($"Set HP to {clampedHp} on {target.Name}", () =>
+            {
+                target.CurrentHp = previousHp;
+                SelectedEnemy = target;
+            });
+
+            var statusSuffix = target.IsDefeated ? " [DEFEATED]" : string.Empty;
+            AddLog(
+                target.Name,
+                "Set HP",
+                $"HP set from {previousHp} to {target.CurrentHp}/{target.MaxHp}{statusSuffix}",
+                "#38BDF8");
+        }
+
+        SetHpText = string.Empty;
+    }
+
+    private void SetSelectedEnemyShield()
+    {
+        if (SelectedEnemy is null || !TryGetNonNegativeShield(out var requestedShield))
+        {
+            return;
+        }
+
+        var target = SelectedEnemy;
+        var previousShield = target.ShieldHp;
+        target.ShieldHp = requestedShield;
+
+        if (requestedShield != previousShield)
+        {
+            PushUndo($"Set Shield to {requestedShield} on {target.Name}", () =>
+            {
+                target.ShieldHp = previousShield;
+                SelectedEnemy = target;
+            });
+
+            AddLog(
+                target.Name,
+                "Shield",
+                $"Shield / Temp HP set from {previousShield} to {target.ShieldHp}",
+                "#38BDF8");
+        }
+
+        SetShieldText = string.Empty;
         UpdateLivePreview();
     }
 
@@ -756,7 +947,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         if (SelectedEnemy is not null && TryGetPositiveAmount(out var rawAmount))
         {
-            LivePreview = DamageCalculator.Calculate(SelectedEnemy, rawAmount, SelectedDamageType.Type);
+            LivePreview = DamageCalculator.Calculate(
+                SelectedEnemy,
+                rawAmount,
+                SelectedDamageType.Type,
+                GetGeneralModifierPercent(),
+                SelectedDefenseModifier,
+                GetArmorPenetrationPercent(),
+                IsUnmitigatedDamage);
         }
         else
         {
@@ -765,6 +963,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
         ApplyDamageCommand.RaiseCanExecuteChanged();
         HealEnemyCommand.RaiseCanExecuteChanged();
+        SetEnemyHpCommand.RaiseCanExecuteChanged();
+        SetEnemyShieldCommand.RaiseCanExecuteChanged();
         ResetEnemyHpCommand.RaiseCanExecuteChanged();
         AddEffectCommand.RaiseCanExecuteChanged();
         ClearEffectsCommand.RaiseCanExecuteChanged();

@@ -18,6 +18,7 @@ public sealed class EnemyExportDto
     public string Name { get; set; } = string.Empty;
     public int MaxHp { get; set; }
     public int CurrentHp { get; set; }
+    public int ShieldHp { get; set; }
     public double PhysicalReduction { get; set; }
     public double ElementalReduction { get; set; }
     public double MagicReduction { get; set; }
@@ -60,6 +61,7 @@ public static class EncounterStorage
                 Name = e.Name,
                 MaxHp = e.MaxHp,
                 CurrentHp = e.CurrentHp,
+                ShieldHp = e.ShieldHp,
                 PhysicalReduction = e.PhysicalReduction,
                 ElementalReduction = e.ElementalReduction,
                 MagicReduction = e.MagicReduction,
@@ -104,9 +106,10 @@ public static class EncounterStorage
             {
                 Name = string.IsNullOrWhiteSpace(item.Name) ? "Unnamed Enemy" : item.Name.Trim(),
                 MaxHp = Math.Max(1, item.MaxHp),
-                PhysicalReduction = Math.Clamp(item.PhysicalReduction, 0, 100),
-                ElementalReduction = Math.Clamp(item.ElementalReduction, 0, 100),
-                MagicReduction = Math.Clamp(item.MagicReduction, 0, 100)
+                ShieldHp = Math.Max(0, item.ShieldHp),
+                PhysicalReduction = Math.Clamp(item.PhysicalReduction, 0, Enemy.MaxDamageReductionPercent),
+                ElementalReduction = Math.Clamp(item.ElementalReduction, 0, Enemy.MaxDamageReductionPercent),
+                MagicReduction = Math.Clamp(item.MagicReduction, 0, Enemy.MaxDamageReductionPercent)
             };
             enemy.CurrentHp = Math.Clamp(item.CurrentHp, 0, enemy.MaxHp);
 

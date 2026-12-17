@@ -10,9 +10,12 @@ namespace RPGHPTracker.Models;
 
 public class Enemy : INotifyPropertyChanged
 {
+    public const double MaxDamageReductionPercent = 75.0;
+
     private string _name = string.Empty;
     private int _maxHp = 1;
     private int _currentHp = 1;
+    private int _shieldHp;
     private double _physicalReduction;
     private double _elementalReduction;
     private double _magicReduction;
@@ -65,13 +68,30 @@ public class Enemy : INotifyPropertyChanged
         }
     }
 
-    // Base Armor Reductions
+    public int ShieldHp
+    {
+        get => _shieldHp;
+        set
+        {
+            var clamped = Math.Max(0, value);
+            if (SetField(ref _shieldHp, clamped))
+            {
+                OnPropertyChanged(nameof(HasShield));
+                OnPropertyChanged(nameof(ShieldDisplay));
+            }
+        }
+    }
+
+    public bool HasShield => ShieldHp > 0;
+    public string ShieldDisplay => $"+{ShieldHp} Shield";
+
+    // Base Armor Reductions (Fracture cap: 75% max)
     public double PhysicalReduction
     {
         get => _physicalReduction;
         set
         {
-            if (SetField(ref _physicalReduction, Math.Clamp(value, 0, 100)))
+            if (SetField(ref _physicalReduction, Math.Clamp(value, 0, MaxDamageReductionPercent)))
             {
                 NotifyReductionsChanged();
             }
@@ -83,7 +103,7 @@ public class Enemy : INotifyPropertyChanged
         get => _elementalReduction;
         set
         {
-            if (SetField(ref _elementalReduction, Math.Clamp(value, 0, 100)))
+            if (SetField(ref _elementalReduction, Math.Clamp(value, 0, MaxDamageReductionPercent)))
             {
                 NotifyReductionsChanged();
             }
@@ -95,21 +115,21 @@ public class Enemy : INotifyPropertyChanged
         get => _magicReduction;
         set
         {
-            if (SetField(ref _magicReduction, Math.Clamp(value, 0, 100)))
+            if (SetField(ref _magicReduction, Math.Clamp(value, 0, MaxDamageReductionPercent)))
             {
                 NotifyReductionsChanged();
             }
         }
     }
 
-    // Effective Armor Reductions (Base + Active Buffs/Debuffs)
+    // Effective Armor Reductions (Base + Active Buffs/Debuffs, capped at 75% per Fracture rules)
     public double PhysicalReductionBonus => ActiveEffects.Sum(e => e.PhysicalReductionDelta);
     public double ElementalReductionBonus => ActiveEffects.Sum(e => e.ElementalReductionDelta);
     public double MagicReductionBonus => ActiveEffects.Sum(e => e.MagicReductionDelta);
 
-    public double EffectivePhysicalReduction => Math.Clamp(PhysicalReduction + PhysicalReductionBonus, 0, 100);
-    public double EffectiveElementalReduction => Math.Clamp(ElementalReduction + ElementalReductionBonus, 0, 100);
-    public double EffectiveMagicReduction => Math.Clamp(MagicReduction + MagicReductionBonus, 0, 100);
+    public double EffectivePhysicalReduction => Math.Clamp(PhysicalReduction + PhysicalReductionBonus, 0, MaxDamageReductionPercent);
+    public double EffectiveElementalReduction => Math.Clamp(ElementalReduction + ElementalReductionBonus, 0, MaxDamageReductionPercent);
+    public double EffectiveMagicReduction => Math.Clamp(MagicReduction + MagicReductionBonus, 0, MaxDamageReductionPercent);
 
     public string PhysicalDeltaText => FormatDelta(PhysicalReductionBonus);
     public string ElementalDeltaText => FormatDelta(ElementalReductionBonus);
@@ -188,11 +208,12 @@ public class Enemy : INotifyPropertyChanged
 
     /// <summary>
     /// Net specific percentage reduction (+) or increased damage taken (-) for a single DamageType.
+    /// Positive reductions combine with category DR and cap at 75% total in DamageCalculator.
     /// </summary>
     public double GetSpecificDamageReductionFor(DamageType damageType) =>
         Math.Clamp(ActiveEffects
             .Where(e => e.TargetDamageType == damageType && e.SpecificDamageReductionDelta != 0)
-            .Sum(e => e.SpecificDamageReductionDelta), -500, 100);
+            .Sum(e => e.SpecificDamageReductionDelta), -500, MaxDamageReductionPercent);
 
     public DamageAffinity GetAffinityFor(DamageType damageType) =>
         _affinities.TryGetValue(damageType, out var affinity) ? affinity : DamageAffinity.Normal;
@@ -260,7 +281,19 @@ public class Enemy : INotifyPropertyChanged
     public void ApplyDamage(int finalDamage)
     {
         if (finalDamage <= 0) return;
-        CurrentHp = Math.Max(0, CurrentHp - finalDamage);
+
+        var remaining = finalDamage;
+        if (ShieldHp > 0)
+        {
+            var absorbed = Math.Min(ShieldHp, remaining);
+            ShieldHp -= absorbed;
+            remaining -= absorbed;
+        }
+
+        if (remaining > 0)
+        {
+            CurrentHp = Math.Max(0, CurrentHp - remaining);
+        }
     }
 
     public void Heal(int amount)
@@ -281,6 +314,7 @@ public class Enemy : INotifyPropertyChanged
             Name = overrideName ?? $"{Name} (Copy)",
             MaxHp = MaxHp,
             CurrentHp = MaxHp,
+            ShieldHp = ShieldHp,
             PhysicalReduction = PhysicalReduction,
             ElementalReduction = ElementalReduction,
             MagicReduction = MagicReduction

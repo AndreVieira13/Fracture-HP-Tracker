@@ -383,7 +383,37 @@
                                     <TextBlock Text="DEFEATED" FontSize="10.5" FontWeight="Bold" Foreground="#FECACA"/>
                                 </Border>
                             </StackPanel>
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBox x:Name="SetHpBox"
+                                         Width="58"
+                                         Text="{Binding SetHpText, UpdateSourceTrigger=PropertyChanged}"
+                                         IsUndoEnabled="False"
+                                         Padding="6,4"
+                                         FontSize="12"
+                                         VerticalContentAlignment="Center"
+                                         KeyDown="OnSetHpInputKeyDown"
+                                         ToolTip="Enter an exact HP value (0 to Max HP) and click Set HP or press Enter"/>
+                                <Button Content="Set HP"
+                                        Style="{StaticResource SubtleButtonStyle}"
+                                        Padding="9,4"
+                                        Margin="4,0,8,0"
+                                        Command="{Binding SetEnemyHpCommand}"
+                                        ToolTip="Manually set current HP to the entered value"/>
+                                <TextBox x:Name="SetShieldBox"
+                                         Width="54"
+                                         Text="{Binding SetShieldText, UpdateSourceTrigger=PropertyChanged}"
+                                         IsUndoEnabled="False"
+                                         Padding="6,4"
+                                         FontSize="12"
+                                         VerticalContentAlignment="Center"
+                                         KeyDown="OnSetShieldInputKeyDown"
+                                         ToolTip="Enter Shield / Temp HP (Step 6 damage absorption) and click Shield or press Enter"/>
+                                <Button Content="Shield"
+                                        Style="{StaticResource SubtleButtonStyle}"
+                                        Padding="9,4"
+                                        Margin="4,0,8,0"
+                                        Command="{Binding SetEnemyShieldCommand}"
+                                        ToolTip="Set active damage-absorbing Shield / Temp HP (Step 6)"/>
                                 <Button Content="Full HP"
                                         Style="{StaticResource SubtleButtonStyle}"
                                         Margin="0,0,6,0"
@@ -397,7 +427,19 @@
                         <!-- HP Bar -->
                         <StackPanel Grid.Row="1" Margin="0,0,0,10">
                             <DockPanel Margin="0,0,0,4">
-                                <TextBlock Text="{Binding SelectedEnemy.HpDisplay}" FontSize="14" FontWeight="SemiBold"/>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding SelectedEnemy.HpDisplay}" FontSize="14" FontWeight="SemiBold"/>
+                                    <Border Background="#0C4A6E"
+                                            BorderBrush="#38BDF8"
+                                            BorderThickness="1"
+                                            CornerRadius="4"
+                                            Padding="6,1"
+                                            Margin="8,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Visibility="{Binding SelectedEnemy.HasShield, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{Binding SelectedEnemy.ShieldDisplay}" FontSize="11" FontWeight="Bold" Foreground="#BAE6FD"/>
+                                    </Border>
+                                </StackPanel>
                                 <TextBlock DockPanel.Dock="Right"
                                            HorizontalAlignment="Right"
                                            Foreground="{StaticResource TextSecondaryBrush}"
@@ -482,7 +524,7 @@
                         Visibility="{Binding HasSelectedEnemy, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
                         <DockPanel Margin="0,0,0,8">
-                            <TextBlock Text="ACTIVE BUFFS &amp; DEBUFFS (APPLIES TO ARMOR &amp; AFFINITY DAMAGE MATH)" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="ACTIVE BUFFS &amp; DEBUFFS (75% MAX DR CAP · CAST TURN DOES NOT COUNT)" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                             <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Content="Clear All" Style="{StaticResource SubtleButtonStyle}" Padding="8,2" FontSize="10.5" Command="{Binding ClearEffectsCommand}"/>
                         </DockPanel>
 
@@ -562,8 +604,10 @@
                             </Grid.ColumnDefinitions>
 
                             <TextBox Grid.Column="0" Text="{Binding NewEffectNotes, UpdateSourceTrigger=PropertyChanged}" Padding="7,4" FontSize="11.5" ToolTip="Optional status notes (e.g. Stunned, Rooted, Disadvantage on attacks)"/>
-                            <TextBlock Grid.Column="2" Text="Rounds:" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
-                            <TextBox Grid.Column="4" Text="{Binding NewEffectRoundsText, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" FontSize="12"/>
+                            <TextBlock Grid.Column="2" Text="Rounds:" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"
+                                       ToolTip="Cast turn does not count: ticks down starting after the next round (e.g. 2 rounds = 2 full rounds)"/>
+                            <TextBox Grid.Column="4" Text="{Binding NewEffectRoundsText, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" FontSize="12"
+                                     ToolTip="Duration in rounds (cast turn does not count; ticks down starting on the next round)"/>
                             <CheckBox Grid.Column="6" Content="Perm" IsChecked="{Binding NewEffectIsPermanent}" VerticalAlignment="Center"/>
                             <Button Grid.Column="8" Content="+ Add Effect" Style="{StaticResource PrimaryButtonStyle}" Padding="12,5" FontSize="12" Command="{Binding AddEffectCommand}"/>
                         </Grid>
@@ -618,65 +662,120 @@
                     <StackPanel>
                         <TextBlock Text="DEAL DAMAGE / HEAL" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,9"/>
 
-                        <!-- Damage Input Row -->
-                        <Grid Margin="0,0,0,10">
+                        <!-- Damage Input Row (Fracture 6-Step Order) -->
+                        <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="7"/>
+                                <ColumnDefinition Width="82"/>
+                                <ColumnDefinition Width="7"/>
+                                <ColumnDefinition Width="148"/>
+                                <ColumnDefinition Width="7"/>
+                                <ColumnDefinition Width="62"/>
                                 <ColumnDefinition Width="10"/>
                                 <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="8"/>
-                                <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="7"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
-                            <TextBox x:Name="DamageAmountBox"
-                                     Grid.Column="0"
-                                     Text="{Binding DamageAmountText, UpdateSourceTrigger=PropertyChanged}"
-                                     IsUndoEnabled="False"
-                                     FontSize="15"
-                                     FontWeight="Bold"
-                                     KeyDown="OnDamageInputKeyDown"
-                                     ToolTip="Enter incoming raw damage or healing amount and press Enter"/>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="RAW DMG / HEAL" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                <TextBox x:Name="DamageAmountBox"
+                                         Text="{Binding DamageAmountText, UpdateSourceTrigger=PropertyChanged}"
+                                         IsUndoEnabled="False"
+                                         FontSize="14.5"
+                                         FontWeight="Bold"
+                                         KeyDown="OnDamageInputKeyDown"
+                                         ToolTip="Step 1: Enter incoming raw damage or healing amount and press Enter"/>
+                            </StackPanel>
 
-                            <Button Grid.Column="2"
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="MOD % (+/-)" FontSize="9" FontWeight="Bold" Foreground="#F59E0B" Margin="0,0,0,3"/>
+                                <TextBox x:Name="DamageModifierBox"
+                                         Text="{Binding DamageModifierPercentText, UpdateSourceTrigger=PropertyChanged}"
+                                         IsUndoEnabled="False"
+                                         FontSize="14.5"
+                                         FontWeight="Bold"
+                                         KeyDown="OnDamageInputKeyDown"
+                                         ToolTip="Step 2: One-shot output debuff or augmentation % (e.g. -20 for -20% output, max -75% reduction; +50 for +50% augmentation). Clears after applying."/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="DEFENSE / SAVE" FontSize="9" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,3"/>
+                                <ComboBox ItemsSource="{Binding DefenseModifierOptions}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Value"
+                                          SelectedValue="{Binding SelectedDefenseModifier}"
+                                          Height="33"
+                                          FontSize="12"
+                                          ToolTip="Step 3: Partial Block (-50%), AOE Save (-50%), or Failed Counter/Predictive (+50%). Resets after applying."/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="6">
+                                <TextBlock Text="PEN %" FontSize="9" FontWeight="Bold" Foreground="#C084FC" Margin="0,0,0,3"/>
+                                <TextBox x:Name="ArmorPenBox"
+                                         Text="{Binding ArmorPenetrationPercentText, UpdateSourceTrigger=PropertyChanged}"
+                                         IsUndoEnabled="False"
+                                         FontSize="14.5"
+                                         FontWeight="Bold"
+                                         KeyDown="OnDamageInputKeyDown"
+                                         ToolTip="Step 4: Attacker Armor Ignore / Penetration % applied to capped Defense Pool (e.g. 50 for Afterimage). Clears after applying."/>
+                            </StackPanel>
+
+                            <CheckBox Grid.Column="8"
+                                      Content="Unmitigated"
+                                      IsChecked="{Binding IsUnmitigatedDamage}"
+                                      VerticalAlignment="Bottom"
+                                      Margin="0,0,0,7"
+                                      FontSize="11.5"
+                                      ToolTip="Unmitigated Damage skips Steps 2–5 (armor, mods, affinities) and applies directly to Step 6 (Shields &amp; HP). Clears after applying."/>
+
+                            <Button Grid.Column="10"
                                     Content="Apply Damage"
                                     Style="{StaticResource DamageButtonStyle}"
-                                    Padding="16,8"
+                                    Padding="14,7"
+                                    VerticalAlignment="Bottom"
                                     Command="{Binding ApplyDamageCommand}"/>
 
-                            <Button Grid.Column="4"
+                            <Button Grid.Column="12"
                                     Content="+ Heal"
                                     Style="{StaticResource HealButtonStyle}"
-                                    Padding="14,8"
+                                    Padding="12,7"
+                                    VerticalAlignment="Bottom"
                                     Command="{Binding HealEnemyCommand}"/>
+                        </Grid>
 
-                            <!-- Live Final Damage Preview -->
-                            <Border Grid.Column="5"
-                                    Background="{StaticResource BgInputBrush}"
-                                    BorderBrush="{StaticResource BorderSubtleBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="8"
-                                    Padding="11,5"
-                                    Margin="12,0,0,0"
-                                    VerticalAlignment="Center">
-                                <StackPanel>
-                                    <DockPanel>
-                                        <TextBlock Text="CALCULATED RESULT" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
-                                        <TextBlock DockPanel.Dock="Right"
-                                                   HorizontalAlignment="Right"
-                                                   Text="{Binding LivePreviewFinalText}"
-                                                   FontSize="13.5"
-                                                   FontWeight="Bold"
-                                                   Foreground="#F97316"/>
-                                    </DockPanel>
+                        <!-- Live Final Damage Preview (Full-Width 6-Step Breakdown) -->
+                        <Border Background="{StaticResource BgInputBrush}"
+                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="11,6"
+                                Margin="0,0,0,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                    <TextBlock Text="CALCULATED RESULT (6-STEP ORDER · ROUND DOWN · MIN 1 DMG)" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}"/>
                                     <TextBlock Text="{Binding LivePreviewBreakdown}"
-                                               FontSize="11"
+                                               FontSize="11.5"
                                                Foreground="{StaticResource TextSecondaryBrush}"
-                                               TextTrimming="CharacterEllipsis"
+                                               TextWrapping="Wrap"
+                                               Margin="0,2,0,0"
                                                ToolTip="{Binding LivePreviewBreakdown}"/>
                                 </StackPanel>
-                            </Border>
-                        </Grid>
+                                <TextBlock Grid.Column="1"
+                                           VerticalAlignment="Center"
+                                           Text="{Binding LivePreviewFinalText}"
+                                           FontSize="15"
+                                           FontWeight="Bold"
+                                           Foreground="#F97316"/>
+                            </Grid>
+                        </Border>
 
                         <!-- Categorized Damage Type Picker (Compact 3 Rows) -->
                         <StackPanel>

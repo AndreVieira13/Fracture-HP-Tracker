@@ -65,6 +65,24 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnSetHpInputKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && _viewModel.SetEnemyHpCommand.CanExecute(null))
+        {
+            _viewModel.SetEnemyHpCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnSetShieldInputKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && _viewModel.SetEnemyShieldCommand.CanExecute(null))
+        {
+            _viewModel.SetEnemyShieldCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
     private void OnExportEncounterClick(object sender, RoutedEventArgs e)
     {
         var dialog = new SaveFileDialog
